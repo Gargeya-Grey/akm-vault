@@ -8,22 +8,20 @@ AKM is an untrusted development build. It has had no professional security audit
 
 Never open a public issue, a discussion or a pull request about a vulnerability.
 
-**While the repository is public:** use GitHub's private vulnerability reporting.
+Use GitHub's private vulnerability reporting.
 
 1. Open the **Security** tab of the repository.
 2. Choose **Report a vulnerability**.
 3. Describe the problem, the steps to reproduce it with fake data, and the AKM build: the commit hash, or the SHA-256 of `akm.exe` or of the setup program.
 
-The report is visible only to you and the people who administer the repository. GitHub offers this route on public repositories only. The maintainer turns it on before the repository becomes public ([docs/RELEASING.md](docs/RELEASING.md), the owner's steps). If the button is missing on a public repository, open a public issue with the title "Security contact request" and no details, and the maintainer will open a private advisory and invite you to it.
-
-**While the repository is private:** only people whom the maintainer invited can read it. Report to the maintainer in the private channel where you got your access, or ask there for a draft security advisory. Put no details in an issue.
+The report is visible only to you and the people who administer the repository. If the button is missing, open a public issue with the title "Security contact request" and no details, and the maintainer will open a private advisory and invite you to it.
 
 ## What happens after a report
 
 AKM is a personal project without a service level, and the maintainer gives no fixed reply time. The process is:
 
 1. The maintainer confirms that the report arrived, and tells you whether they can reproduce it with fake data.
-2. The fix is prepared in private: in the advisory's temporary private fork when the repository is public.
+2. The fix is prepared in private: in the advisory's temporary private fork.
 3. A fixed build is published as a release with `SHA256SUMS.txt` and its signature ([docs/RELEASING.md](docs/RELEASING.md)). AKM has no updater, so the advisory tells users which version to install by hand.
 4. The advisory is published after the fixed release, with credit to you if you want it. GitHub can assign a CVE identifier to the advisory.
 

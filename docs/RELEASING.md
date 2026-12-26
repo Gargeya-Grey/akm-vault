@@ -1,6 +1,6 @@
 # Releasing AKM
 
-No release exists. Every build so far is an unsigned development build. This file prepares the release channel. Each step marked **owner gate** needs the owner's yes in chat (AGENTS.md): publishing a release or an installer, code signing, and making the repository public.
+No release exists. Every build so far is an unsigned development build. This file prepares the release channel. Each step marked **owner gate** needs the owner's yes in chat (AGENTS.md): publishing a release or an installer, and code signing.
 
 ## The channel
 
@@ -34,15 +34,15 @@ Costs and rules as found on 2026-11-13. Prices change; check them before you buy
 
 ## Recommendation
 
-- **Now, at no cost:** sign `SHA256SUMS.txt` of each release with minisign, and publish the public key in this file and in the README. When the repository is public, add GitHub artifact attestations to the release workflow; they cost nothing then.
-- **To remove the SmartScreen warning over time:** apply to the SignPath Foundation when the repository is public. If the owner wants AKM's own name as the publisher, a Certum open-source certificate is the cheapest paid path found. No option removes the warning on the first day: reputation grows with downloads.
+- **Now, at no cost:** sign `SHA256SUMS.txt` of each release with minisign, and publish the public key in this file and in the README. Add GitHub artifact attestations to the release workflow; they cost nothing for a public repository.
+- **To remove the SmartScreen warning over time:** apply to the SignPath Foundation. If the owner wants AKM's own name as the publisher, a Certum open-source certificate is the cheapest paid path found. No option removes the warning on the first day: reputation grows with downloads.
 
 Both are owner decisions: the publisher name, and any money.
 
 ## The owner's steps (prepared, not done)
 
 1. **Owner gate.** Make a minisign key pair on the owner's own computer: `minisign -G -p akm-release.pub -s <a path outside every repository>`. Keep the private key off GitHub. Put only the public key in this file, under "Release key", and in the README, in one commit.
-2. **Owner gate.** Before the repository becomes public: run `python tools/make_public_snapshot.py --rev <commit> --scan-only` and clear every hit. For a file that is not plain text, check it, then add the line that `--suggest-opaque` prints to `tools/public_snapshot/opaque-files.txt`. For an e-mail hit that is public or is not an address, check it, then add `email <text>` with its exact text to `tools/public_snapshot/allowed-texts.txt`. The scan is an aid: read the tree yourself before it becomes public. It promises only what [TESTING.md](TESTING.md#private-data-before-a-public-push) lists; read its limits. The tool first copies the source's Git objects into a temporary folder, so the drive of the temporary folder needs free space about the size of the repository's `.git/objects` folder; the tool removes the copy at the end. Then make the snapshot with `--out <new folder> --author "<public name> <public address>"` and publish that history, not the private one (FINDINGS.md FR-26). Turn on GitHub private vulnerability reporting ([SECURITY.md](../SECURITY.md)).
+2. The repository is public (owner, 2026-12-26), with its history, private vulnerability reporting, secret scanning and push protection. So every push publishes. Before each push, and again on the commit of the release: run `python tools/make_public_snapshot.py --rev <commit> --scan-only` and clear every hit. For a file that is not plain text, check it, then add the line that `--suggest-opaque` prints to `tools/public_snapshot/opaque-files.txt`. For an e-mail hit that is public or is not an address, check it, then add `email <text>` with its exact text to `tools/public_snapshot/allowed-texts.txt`. The scan is an aid: read each new commit yourself too. It promises only what [TESTING.md](TESTING.md#private-data-before-a-public-push) lists; read its limits. The tool first copies the source's Git objects into a temporary folder, so the drive of the temporary folder needs free space about the size of the repository's `.git/objects` folder; the tool removes the copy at the end.
 3. Tag the release commit. Wait for its CI run. Download the run's artifact. Check `SHA256SUMS.txt` against the hashes in the run's log.
 4. **Owner gate.** `minisign -Sm SHA256SUMS.txt -s <private key>` makes `SHA256SUMS.txt.minisig`.
 5. **Owner gate.** Publish the release with the files above and the notes.

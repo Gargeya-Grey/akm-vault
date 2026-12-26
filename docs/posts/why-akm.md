@@ -1,8 +1,8 @@
 # Why I built AKM
 
 AKM is a Windows program that keeps API keys in a KeePass file on my own computer.
-This note is the account I would post. The repository is still private, so a post
-should not link to it until I choose to publish the source. The facts below match
+This note is the account I would post. The source is public, so a post can link to
+it. There is no download yet: a reader has to build AKM. The facts below match
 the README, the security policy and the review of 14 November 2026. Sentences about
 why I wanted it are mine to edit.
 
@@ -117,6 +117,5 @@ unsigned, and there is no public download yet. I am using it for keys I can revo
 - I would not say it is audited, certified, or safe for a team's production secrets.
 - I would not say the clipboard clear always works.
 - I would not say the score proves the desktop app. The reviewers did not start it.
-- I would not link the GitHub repository while it is private, and I would not publish
-  the source until the release steps in `docs/RELEASING.md` are done. Those steps
-  exist so a public copy does not carry a private path or a secret from this computer.
+- I would not offer a setup program before the release steps in `docs/RELEASING.md`
+  are done. They let a reader check that a file came from this source and from me.

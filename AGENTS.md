@@ -1,6 +1,6 @@
 # AKM agent rules
 
-AKM is a Windows API-key manager. It has a Rust core and CLI, and a Tauri + React desktop app, over a KeePass (KDBX) vault. The project will become open source later. Write every tracked file as if it were public.
+AKM is a Windows API-key manager. It has a Rust core and CLI, and a Tauri + React desktop app, over a KeePass (KDBX) vault. The repository is public and open source (owner, 26 Dec 2026): a push publishes every commit in it.
 
 ## Start here
 
@@ -23,19 +23,19 @@ AKM is a Windows API-key manager. It has a Rust core and CLI, and a Tauri + Reac
 
 These need the owner's yes in chat each time:
 
-- making the repository public, or publishing a release or installer;
+- changing the visibility of the repository, or publishing a release or installer;
 - installing a build, or code signing;
 - using real secrets;
 - turning on GitHub Actions;
 - merging a pull request;
 - the visible-window and OS tests in Safety.
 
-You can do these without asking: branches, commits, pushes and pull requests on the private repository of this project (the `origin` remote).
+You can do these without asking: branches, commits, pushes and pull requests on the repository of this project (the `origin` remote), after the checks before a push in "How work runs".
 
 ## How work runs
 
 - Git is the record. Each commit or pull request says what changed and which checks ran, with their results. Put disposable scripts, probes and logs in `.scratch/`, which Git ignores. Commit only what becomes a real test or tool.
-- Before each commit, read `git status` and the exact staged diff. Before each push, list every outgoing branch and tag, and read each new commit's changes (`git log -p <remote>..<ref>`), including any parentless commit. A file that a later commit removes is still in the pushed history. Look for secrets, vaults, screenshots and private evidence. Ignore rules are a guard, not a secrets scanner. Keep unfamiliar changes that you did not make. Ask the owner about them.
+- Before each commit, read `git status` and the exact staged diff. Before each push, list every outgoing branch and tag, and read each new commit's changes (`git log -p <remote>..<ref>`), including any parentless commit. A file that a later commit removes is still in the pushed history. Look for secrets, vaults, screenshots and private evidence. Run `python tools/make_public_snapshot.py --rev <commit> --scan-only` on each new commit. Ignore rules are a guard, not a secrets scanner. Keep unfamiliar changes that you did not make. Ask the owner about them.
 - A code defect closes only when two things are true: a permanent regression test fails on the affected version and passes after the fix, and a later review that covers it (a unit review or the full review) verifies the fix. A design, coverage or premise finding closes when its decision or evidence is verified and reviewed. Write down any limit that remains.
 - Each work unit gets one fresh review (REVIEWING.md). A review passes when it establishes no P0, P1 or P2 finding and its P3 findings have moved to a named later unit ([pass rule](docs/REVIEWING.md#pass-rule)). After that review, the meter is the full review: it gives the score, and no further unit review is a gate ([design/gate-campaign.md](docs/design/gate-campaign.md), "Root cause of the loop").
 - If one fault class fails review twice, stop patching it. Narrow the promise that it breaks, or remove the feature. The planner decides and writes the decision in STATE.md for the owner's veto. Ask the owner only about money, an account, an irreversible step, a Safety rule or an owner gate.
