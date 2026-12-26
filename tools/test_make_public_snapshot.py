@@ -97,10 +97,12 @@ def run(repo, *args, env=None, timeout=300):
 
 
 def existing_c_folder():
-    """A folder at the root of C: that exists here and is not a system folder of every computer."""
+    """A folder at the root of C: that exists here and is not a system folder of every computer.
+
+    A name of one to three letters is passed over: it occurs in any output, also when nothing leaked."""
     system = {"windows", "program files", "program files (x86)", "programdata", "users", "tmp", "temp"}
     for entry in sorted(Path("C:\\").iterdir(), key=lambda path: path.name.lower()):
-        if entry.is_dir() and entry.name.lower() not in system and not entry.name.startswith(("$", ".")) and " " not in entry.name:
+        if entry.is_dir() and len(entry.name) > 3 and entry.name.lower() not in system and not entry.name.startswith(("$", ".")) and " " not in entry.name:
             return entry.name
     return None
 

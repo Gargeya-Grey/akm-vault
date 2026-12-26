@@ -167,14 +167,15 @@ test("a question, a refusal and a reload leave the form where it is scrolled", a
   await page.getByLabel("Secret").fill("fake-secret-value");
   const scrolled = () => page.locator(".drawer").evaluate((node) => node.scrollTop);
   const before = await scrolled();
+  // Keys, not clicks: Playwright scrolls the form itself when it has to try a click again.
   await page.keyboard.press("Escape");
   await expect(button(page, "Keep editing")).toBeFocused();
   expect(await scrolled(), "when the form asks").toBe(before);
-  await button(page, "Keep editing").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Add key" }).click();
+  await button(page, "Keep editing").press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Add key" }).press("Enter");
   await expect(page.getByRole("alert")).toBeVisible();
   expect(await scrolled(), "after the refusal").toBe(before);
-  await page.getByRole("dialog").getByRole("button", { name: "Reload vault" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Reload vault" }).press("Enter");
   await expect(page.getByText("The vault is reloaded. You can try again now.")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Add key" })).toBeFocused();
   expect(await scrolled(), "after the reload").toBe(before);
