@@ -824,13 +824,20 @@ impl Drop for SecretEntries {
     }
 }
 
+struct ExportBody {
+    text: Zeroizing<String>,
+    count: usize,
+    /// The names whose value common `.env` readers do not read alike (EU-02).
+    read_differently: Vec<String>,
+}
+
 fn export_body(
     vault: &Vault,
     scope: &ExportScope,
     kind: EnvDisclosure,
     detail: impl FnOnce(usize) -> String,
     refuse_empty: Option<&str>,
-) -> Result<(Zeroizing<String>, usize), CommandError> {
+) -> Result<ExportBody, CommandError> {
     let plan = vault.plan_env(
         scope.project.as_deref(),
         scope.environment.as_deref(),
@@ -841,7 +848,11 @@ fn export_body(
     }
     let proof = vault.disclose_env(kind, &plan, Some(&detail(plan.len())))?;
     let vars = SecretEntries(vault.env_vars(&plan, &proof)?);
-    Ok((dotenv::document(&vars.0), vars.0.len()))
+    Ok(ExportBody {
+        text: dotenv::document(&vars.0),
+        count: vars.0.len(),
+        read_differently: dotenv::read_differently(&vars.0),
+    })
 }
 
 #[cfg(test)]
@@ -860,14 +871,14 @@ fn extract_export_at(
     target: &str,
 ) -> Result<Stamped<Zeroizing<String>>, CommandError> {
     session.access(Access::Read, Some(expected), |vault| {
-        let (body, _) = export_body(
+        let body = export_body(
             vault,
             scope,
             EnvDisclosure::Export,
             |count| format!("{count} keys to {target}"),
             None,
         )?;
-        Ok(body)
+        Ok(body.text)
     })
 }
 
@@ -983,7 +994,7 @@ pub async fn env_save<R: tauri::Runtime>(
     project: Option<String>,
     environment: Option<String>,
     all: bool,
-) -> Result<Option<String>, CommandError> {
+) -> Result<Option<SavedExport>, CommandError> {
     let scope = ExportScope::new(project, environment, all)?;
     let session = state.0.clone();
     let expected = session.snapshot_for(&session_id)?;
@@ -1005,8 +1016,12 @@ pub async fn env_save<R: tauri::Runtime>(
             .map_err(|error| CommandError::new("invalidPath", error.to_string()))?;
         let chosen = private_export::choose(&target)?;
         let FileExport {
-            body,
-            count,
+            body:
+                ExportBody {
+                    text,
+                    count,
+                    read_differently,
+                },
             vault_path,
             journal,
         } = requested_file_export_at(&session, expected, &scope)?;
@@ -1021,7 +1036,7 @@ pub async fn env_save<R: tauri::Runtime>(
             || {
                 private_export::prepare_private(
                     chosen,
-                    &body,
+                    &text,
                     &[vault_path, settings],
                     &[config_dir],
                     &remnants,
@@ -1038,14 +1053,16 @@ pub async fn env_save<R: tauri::Runtime>(
             },
         );
         let saved = report_remnants(&session, &remnants, saved)?;
-        Ok(Some(saved.display().to_string()))
+        Ok(Some(SavedExport {
+            path: saved.display().to_string(),
+            read_differently,
+        }))
     })
     .await
 }
 
 struct FileExport {
-    body: Zeroizing<String>,
-    count: usize,
+    body: ExportBody,
     vault_path: PathBuf,
     journal: AuditLog,
 }
@@ -1057,7 +1074,7 @@ fn requested_file_export_at(
 ) -> Result<FileExport, CommandError> {
     session
         .read_for_publication(expected, |vault| {
-            let (body, count) = export_body(
+            let body = export_body(
                 vault,
                 scope,
                 EnvDisclosure::Export,
@@ -1066,7 +1083,6 @@ fn requested_file_export_at(
             )?;
             Ok(FileExport {
                 body,
-                count,
                 vault_path: vault.path().to_path_buf(),
                 journal: vault.audit_log(),
             })
@@ -2308,8 +2324,8 @@ mod tests {
             let result = requested_file_export_at(&session, expected, &scope);
             if change == "hide" {
                 let exported = result.unwrap();
-                assert_eq!(exported.body.as_str(), "TOKEN=fake-approved-dev\n");
-                assert_eq!(exported.count, 1);
+                assert_eq!(exported.body.text.as_str(), "TOKEN=fake-approved-dev\n");
+                assert_eq!(exported.body.count, 1);
                 assert_eq!(exported.vault_path, directory.path().join("vault.kdbx"));
                 assert_eq!(journal.read(1).unwrap()[0].action, "export-requested");
             } else {

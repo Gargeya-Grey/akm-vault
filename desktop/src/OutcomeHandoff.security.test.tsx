@@ -38,7 +38,7 @@ async function dispatch(operation: Operation) {
           ? reject({ kind: "io", message: "Error for C:/fake/private-origin-a-export.env: FAKE_DETAIL_MARKER" })
           // U2-R1-07: a rejection that no native command sent.
           : reply === "transport" ? reject(new Error("Fake channel closed."))
-          : resolve(reply === "cancel" ? null : operation === "import" ? { added: 1, updated: 0 } : "C:/fake/private-origin-a-export.env");
+          : resolve(reply === "cancel" ? null : operation === "import" ? { added: 1, updated: 0 } : { path: "C:/fake/private-origin-a-export.env", readDifferently: [] });
       });
     }
     throw new Error(`Unexpected command ${command}`);

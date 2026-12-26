@@ -25,56 +25,91 @@ fn work(steps: usize) {
     let _ = steps;
 }
 
+/// How `line` writes a value. The rule was measured with seven readers that developers use
+/// (docs/design/unit3.md, D1, "What AKM writes").
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Bare,
+    /// Literal, with real line breaks. Every reader takes this form as it stands.
+    Single,
+    /// Only for what single quotes cannot hold: a single quote, a CR, or a backslash at the end,
+    /// where python-dotenv would read the closing quote as a part of the value.
+    Double,
+}
+
+fn form(value: &str) -> Form {
+    let bare = |ch: char| {
+        ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '/' | ':' | '@' | '+')
+    };
+    if !value.is_empty() && value.chars().all(bare) {
+        Form::Bare
+    } else if value.contains(['\'', '\r']) || value.ends_with('\\') {
+        Form::Double
+    } else {
+        Form::Single
+    }
+}
+
+/// The names of the entries whose value common readers do not read alike (EU-02). Some of them
+/// replace a `$NAME`, turn two backslashes into one, or do not undo the escapes that double
+/// quotes need. No way to write such a value suits them all, so the person must hear of it.
+pub fn read_differently(entries: &[(String, String)]) -> Vec<String> {
+    let differs = |value: &str| {
+        let form = form(value);
+        form != Form::Bare
+            && (value.contains(['$', '\r'])
+                || value.contains("\\\\")
+                || form == Form::Double && value.contains(['"', '\\', '`']))
+    };
+    entries
+        .iter()
+        .filter(|(_, value)| differs(value))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
 /// Render one `NAME=value` line, quoting only when the value needs it.
 ///
-/// Single-quoted values are literal. Double-quoted values support the escapes
-/// this module writes, so `parse` round-trips whatever `line` produces.
+/// Single-quoted values are literal. Double-quoted values escape a backslash, a double quote
+/// and a CR, and keep every other character, so `parse` round-trips whatever `line` produces.
 ///
 /// The line is written into one buffer of its exact length, so the value is never copied
 /// into a buffer that is freed without clearing: no intermediate string, and no old buffer of
 /// a string that grew (FV-10). The caller clears the line that it gets.
 pub fn line(name: &str, value: &str) -> String {
-    let safe = !value.is_empty()
-        && value.chars().all(|ch| {
-            ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '/' | ':' | '@' | '+')
-        });
-    let double = !safe && value.contains(['\'', '"', '\\', '\n', '\r']);
+    let form = form(value);
     let escape = |ch: char| match ch {
         '\\' => Some("\\\\"),
         '"' => Some("\\\""),
-        '\n' => Some("\\n"),
         '\r' => Some("\\r"),
-        '\t' => Some("\\t"),
         _ => None,
     };
-    let value_length: usize = if double {
-        value
-            .chars()
-            .map(|ch| escape(ch).map_or(ch.len_utf8(), str::len))
-            .sum()
-    } else {
-        value.len()
+    let (quote, value_length) = match form {
+        Form::Bare => ("", value.len()),
+        Form::Single => ("'", value.len()),
+        Form::Double => (
+            "\"",
+            value
+                .chars()
+                .map(|ch| escape(ch).map_or(ch.len_utf8(), str::len))
+                .sum(),
+        ),
     };
-    let quotes = if safe { 0 } else { 2 };
-    let mut out = String::with_capacity(name.len() + 1 + quotes + value_length);
+    let mut out = String::with_capacity(name.len() + 1 + 2 * quote.len() + value_length);
     out.push_str(name);
     out.push('=');
-    if safe {
-        out.push_str(value);
-    } else if double {
-        out.push('"');
+    out.push_str(quote);
+    if form == Form::Double {
         for ch in value.chars() {
             match escape(ch) {
                 Some(text) => out.push_str(text),
                 None => out.push(ch),
             }
         }
-        out.push('"');
     } else {
-        out.push('\'');
         out.push_str(value);
-        out.push('\'');
     }
+    out.push_str(quote);
     out
 }
 

@@ -893,6 +893,14 @@ fn run(cli: Cli, io: &mut Io) -> Result<i32> {
                 Some(path) => io.files.write_new(&path, &envs)?,
                 None => write_stdout_export(&mut io.out, &envs)?,
             }
+            let differ = akm_core::dotenv::read_differently(&envs);
+            if !differ.is_empty() {
+                warning!(
+                    io,
+                    "Some programs do not read these values from a .env file as AKM wrote them: {}. Check them in your program. `akm run` gives a program the exact values.",
+                    differ.join(", ")
+                );
+            }
             if let Some(warning) =
                 record_export_completed(io.complete, &journal, &operation, envs.len())
             {

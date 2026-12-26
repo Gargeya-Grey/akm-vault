@@ -575,6 +575,34 @@ fn export_scopes_keys_and_all_is_an_explicit_opt_in() {
     assert_eq!(report(&path)["other_secret"], "fake-other");
 }
 
+/// EU-02: no way to write some values suits every program that reads a `.env` file. The export
+/// names those variables on the error stream, never a value, and stdout stays the file alone.
+#[test]
+fn an_export_names_the_values_that_dotenv_readers_do_not_read_alike() {
+    let fixture = Fixture::with_keys(&[
+        ("Demo", "DEMO_SECRET", "fake-\"quoted\"", "demo", "dev"),
+        ("Other", "OTHER_SECRET", "fake$dollar", "other", "prod"),
+    ]);
+    let all = fixture.cli().args(["export", "--all"]).output().unwrap();
+    assert_success(&all);
+    assert_eq!(
+        String::from_utf8_lossy(&all.stdout),
+        "DEMO_SECRET='fake-\"quoted\"'\nOTHER_SECRET='fake$dollar'\n"
+    );
+    let warning = stderr(&all);
+    assert!(warning.contains(": OTHER_SECRET."), "{warning}");
+    assert!(!warning.contains("DEMO_SECRET"), "{warning}");
+    assert!(!warning.contains("dollar"), "{warning}");
+
+    let plain = fixture
+        .cli()
+        .args(["export", "--project", "demo", "--env", "dev"])
+        .output()
+        .unwrap();
+    assert_success(&plain);
+    assert_eq!(stderr(&plain), "");
+}
+
 #[test]
 fn imported_reserved_control_names_cannot_be_injected_or_exported() {
     for name in [

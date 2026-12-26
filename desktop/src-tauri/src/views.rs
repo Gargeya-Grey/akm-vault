@@ -32,6 +32,15 @@ pub fn status_for(vault: &Vault) -> Status {
     }
 }
 
+/// The receipt of a saved `.env` file. It carries no secret.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedExport {
+    pub path: String,
+    /// The variables whose value common `.env` readers do not read alike (EU-02).
+    pub read_differently: Vec<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyView {

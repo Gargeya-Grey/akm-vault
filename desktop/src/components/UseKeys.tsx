@@ -39,6 +39,14 @@ const IMPORT_FAILED = "The import reported an error. This does not confirm that 
 const IMPORT_LOST = "The import sent no answer to this window. This does not confirm that nothing was saved. A saved-operation notice gives the outcome when AKM recorded one.";
 const IMPORT_UNCONFIRMED = "The import could not be confirmed after the session changed. Check the keys before you try again.";
 
+/** What to add to a save when it holds values that `.env` readers do not read alike (EU-02). */
+function differentlyRead(names: string[]): string {
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 10).map(drawnText).join(", ");
+  const more = names.length > 10 ? ` and ${names.length - 10} more` : "";
+  return ` Some programs do not read these values as AKM wrote them: ${shown}${more}. Check them in your program. Open terminal with keys gives a program the exact values.`;
+}
+
 /** True when nothing but the reply settled the receipt, so the reply is the outcome to show. */
 function replySettled(receipt: number | null): boolean {
   return receipt === null || receiptState(receipt)?.by === "reply";
@@ -266,9 +274,9 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
     const currentRequest = ++sideEffectRequest.current;
     setMessage(null);
     try {
-      const savedPath = await api.saveEnv(project, environment);
+      const saved = await api.saveEnv(project, environment);
       if (currentRequest !== sideEffectRequest.current) return;
-      if (savedPath) setMessage({ tone: "ok", text: `Saved plaintext secrets to ${savedPath}. Keep this file out of source control and cloud sharing.` });
+      if (saved) setMessage({ tone: "ok", text: `Saved plaintext secrets to ${saved.path}. Keep this file out of source control and cloud sharing.${differentlyRead(saved.readDifferently)}` });
     } catch (cause) {
       if (currentRequest === sideEffectRequest.current) setMessage({ tone: "error", text: errorText(cause) });
     }

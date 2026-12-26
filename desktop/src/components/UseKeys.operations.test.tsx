@@ -353,7 +353,7 @@ for (const how of ["hide", "native view expiry", "a change of view"] as const) {
     await act(async () => { fireEvent.click(button("Save .env…")); });
     if (how === "a change of view") { cleanup(); await mountScoped(); } else expire(how);
     expect(button(/Saving…|Save \.env…/).disabled).toBe(true);
-    await settle("env_save", "resolve", "C:/fake/export.env");
+    await settle("env_save", "resolve", { path: "C:/fake/export.env", readDifferently: [] });
     expect(button("Save .env…").disabled).toBe(false);
   });
 }

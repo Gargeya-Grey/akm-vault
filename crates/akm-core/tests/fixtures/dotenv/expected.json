@@ -1031,62 +1031,196 @@
       "note": "AKM ends a line only at a line feed or a CR LF pair. A lone CR is an error. python-dotenv reads a lone CR as a line end."
     }
   ],
+  "writer_readers": {
+    "node": "24.19.0",
+    "bash": "5.3.15(2)-release"
+  },
   "writer": [
     {
       "value": "abc-123",
-      "line": "A=abc-123"
+      "line": "A=abc-123",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "",
-      "line": "A=''"
+      "line": "A=''",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "two words",
-      "line": "A='two words'"
+      "line": "A='two words'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "a # b",
-      "line": "A='a # b'"
+      "line": "A='a # b'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "#start",
-      "line": "A='#start'"
+      "line": "A='#start'",
+      "named": false,
+      "misread_by": []
     },
     {
-      "value": "${HOME}/x",
-      "line": "A='${HOME}/x'"
+      "value": "abcDEF123+/Zz9==",
+      "line": "A='abcDEF123+/Zz9=='",
+      "named": false,
+      "misread_by": []
     },
     {
-      "value": "it's",
-      "line": "A=\"it's\""
+      "value": "a;echo ran&b|c<d>e",
+      "line": "A='a;echo ran&b|c<d>e'",
+      "named": false,
+      "misread_by": []
+    },
+    {
+      "value": "a`echo ran`b",
+      "line": "A='a`echo ran`b'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "say \"hi\"",
-      "line": "A=\"say \\\"hi\\\"\""
+      "line": "A='say \"hi\"'",
+      "named": false,
+      "misread_by": []
     },
     {
-      "value": "back\\slash",
-      "line": "A=\"back\\\\slash\""
+      "value": "{\"key\":\"a\\nb\"}",
+      "line": "A='{\"key\":\"a\\nb\"}'",
+      "named": false,
+      "misread_by": []
+    },
+    {
+      "value": "back\\slash\\new\\table",
+      "line": "A='back\\slash\\new\\table'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "two\nlines",
-      "line": "A=\"two\\nlines\""
+      "line": "A='two\nlines'",
+      "named": false,
+      "misread_by": []
     },
     {
-      "value": "cr\r\nlf",
-      "line": "A=\"cr\\r\\nlf\""
+      "value": "-----BEGIN FAKE-----\nMII+/f==\n-----END FAKE-----\n",
+      "line": "A='-----BEGIN FAKE-----\nMII+/f==\n-----END FAKE-----\n'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "tab\there",
-      "line": "A='tab\there'"
+      "line": "A='tab\there'",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "  padded  ",
-      "line": "A='  padded  '"
+      "line": "A='  padded  '",
+      "named": false,
+      "misread_by": []
     },
     {
       "value": "héllo 日本",
-      "line": "A='héllo 日本'"
+      "line": "A='héllo 日本'",
+      "named": false,
+      "misread_by": []
+    },
+    {
+      "value": "it's",
+      "line": "A=\"it's\"",
+      "named": false,
+      "misread_by": []
+    },
+    {
+      "value": "it's\ntwo\tlines",
+      "line": "A=\"it's\ntwo\tlines\"",
+      "named": false,
+      "misread_by": []
+    },
+    {
+      "value": "${HOME}/x",
+      "line": "A='${HOME}/x'",
+      "named": true,
+      "misread_by": [
+        "python-dotenv"
+      ]
+    },
+    {
+      "value": "pa$$w0rd",
+      "line": "A='pa$$w0rd'",
+      "named": true,
+      "misread_by": []
+    },
+    {
+      "value": "x\"$(echo ran)\"y",
+      "line": "A='x\"$(echo ran)\"y'",
+      "named": true,
+      "misread_by": []
+    },
+    {
+      "value": "two\\\\backslashes",
+      "line": "A='two\\\\backslashes'",
+      "named": true,
+      "misread_by": [
+        "python-dotenv",
+        "python-dotenv, no interpolation"
+      ]
+    },
+    {
+      "value": "ends in \\",
+      "line": "A=\"ends in \\\\\"",
+      "named": true,
+      "misread_by": [
+        "node --env-file"
+      ]
+    },
+    {
+      "value": "it's \"x\"",
+      "line": "A=\"it's \\\"x\\\"\"",
+      "named": true,
+      "misread_by": [
+        "node --env-file"
+      ]
+    },
+    {
+      "value": "it's\\new",
+      "line": "A=\"it's\\\\new\"",
+      "named": true,
+      "misread_by": [
+        "node --env-file"
+      ]
+    },
+    {
+      "value": "it's `echo ran`",
+      "line": "A=\"it's `echo ran`\"",
+      "named": true,
+      "misread_by": [
+        "bash source"
+      ]
+    },
+    {
+      "value": "it's $(echo ran)",
+      "line": "A=\"it's $(echo ran)\"",
+      "named": true,
+      "misread_by": [
+        "bash source"
+      ]
+    },
+    {
+      "value": "cr\r\nlf",
+      "line": "A=\"cr\\r\nlf\"",
+      "named": true,
+      "misread_by": [
+        "node --env-file",
+        "bash source"
+      ]
     }
   ]
 }

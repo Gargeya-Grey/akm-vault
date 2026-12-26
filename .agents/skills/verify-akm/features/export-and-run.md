@@ -25,6 +25,7 @@ Preconditions:
 - **No scope.** `& $h cli -Session $s -- export`. Non-zero exit, a scope message, no `fake-` value.
 - **Export to stdout.** `& $h cli -Session $s -- export --project demo --env dev`. Exit 0, stdout `OPENAI_API_KEY=fake-secret-0123456789`.
 - **Export to a file.** `& $h cli -Session $s -- export --project demo --env dev --output <session>\out.env`. Exit 0. Run it again: non-zero, the file is unchanged.
+- **A value with a quote or a backslash.** Add a key with the variable `QUOTED` and the secret `say "hi"`, then export the scope to stdout. The line is `QUOTED='say "hi"'`: single quotes, so other dotenv readers give the same value. Add another with the secret `it's "both"` and export again: exit 0, and stderr names that variable as one that dotenv readers do not read alike.
 - **Run.** `& $h cli -Session $s -- run --project demo --env dev -- cmd /c "if defined OPENAI_API_KEY (echo has-key) & if defined AKM_PASSWORD (echo leak)"`. Exit 0, stdout `has-key`, no `leak`.
 - **Reserved name.** `& $h cli -Session $s -Stdin 'fake-x' -- add 'Fake path' --project demo --env dev --env-var PYTHONSTARTUP --secret-stdin`. Non-zero exit, and the message names the reserved class.
 - **Desktop.** `tools/verify_windows_app.ps1 ... -JournalExportOnly` (no owner needed).

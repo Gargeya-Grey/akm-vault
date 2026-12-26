@@ -10,6 +10,13 @@ export interface Status {
   needsUpgrade: boolean;
 }
 
+/** The receipt of a saved `.env` file. It holds names, never a value. */
+export interface SavedExport {
+  path: string;
+  /** The variables whose value common `.env` readers do not read alike. */
+  readDifferently: string[];
+}
+
 export interface KeyView {
   id: string;
   title: string;

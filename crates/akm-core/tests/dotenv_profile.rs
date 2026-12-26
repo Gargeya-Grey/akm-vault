@@ -52,10 +52,10 @@ fn every_fixture_parses_as_the_profile_says() {
 }
 
 #[test]
-fn the_lines_that_the_writer_makes_are_the_lines_the_reference_reader_read_back() {
+fn the_lines_that_the_writer_makes_are_the_lines_that_other_readers_read_back() {
     let document = expected();
     let writer = document["writer"].as_array().unwrap();
-    assert!(writer.len() >= 12);
+    assert!(writer.len() >= 28);
     for item in writer {
         let value = item["value"].as_str().unwrap();
         let line = item["line"].as_str().unwrap();
@@ -65,7 +65,23 @@ fn the_lines_that_the_writer_makes_are_the_lines_the_reference_reader_read_back(
             vec![("A".to_string(), value.to_string())],
             "{line:?}"
         );
+        // EU-02: a value that any of the readers misreads is named, so the person can check it.
+        let named = !dotenv::read_differently(&[("A".into(), value.into())]).is_empty();
+        assert_eq!(named, item["named"].as_bool().unwrap(), "{line:?}");
+        let misread = item["misread_by"].as_array().unwrap();
+        assert!(named || misread.is_empty(), "{line:?}: {misread:?}");
     }
+}
+
+#[test]
+fn the_names_that_readers_read_differently_keep_their_order_and_hold_no_value() {
+    let entries = [
+        ("FAKE_B", "fake$value"),
+        ("FAKE_PLAIN", "fake-value"),
+        ("FAKE_A", "fake\\\\value"),
+    ]
+    .map(|(name, value)| (name.to_string(), value.to_string()));
+    assert_eq!(dotenv::read_differently(&entries), ["FAKE_B", "FAKE_A"]);
 }
 
 #[test]
