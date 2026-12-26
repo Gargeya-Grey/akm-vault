@@ -456,10 +456,10 @@ test("the wheel scrolls an open list, later options stay clickable, and the keyb
   const box = (await menu.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (let turn = 0; turn < 5; turn += 1) await page.mouse.wheel(0, 200);
-  await expect.poll(() => menuScroll(page)).toBeGreaterThan(400);
-  const settled = await menuScroll(page);
+  // All five turns must arrive before the list is judged to stay where it is.
+  await expect.poll(() => menuScroll(page)).toBe(1000);
   await page.waitForTimeout(150);
-  expect(await menuScroll(page)).toBe(settled);
+  expect(await menuScroll(page)).toBe(1000);
   const later = page.locator(".select-option", { hasText: "env-020" });
   await later.click();
   await expect(page.locator("#filter-environment")).toHaveValue("env-020");
