@@ -118,6 +118,43 @@ test("a refused rotation keeps the dialog open with the typed value, and claims 
   expect([...document.querySelectorAll("input")].map((input) => input.value)).not.toContain(OLD_SECRET);
 });
 
+// The refusal can arrive before the lock event and the next status, and it says that the session is over.
+for (const [form, command, open, type, submit] of [
+  ["Rotate", "key_rotate", async () => {
+    await openDetail("Rotation proof");
+    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+  }, () => fireEvent.change(screen.getByLabelText("New secret"), { target: { value: NEW_SECRET } }), "Rotate secret"],
+  ["Add", "key_add", async () => {
+    await act(async () => { render(<App />); });
+    fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+  }, () => {
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fake title" } });
+    fireEvent.change(screen.getByLabelText("Secret"), { target: { value: NEW_SECRET } });
+  }, "Add key"],
+  ["Import", "env_import", async () => {
+    await act(async () => { render(<App />); });
+    fireEvent.click(await screen.findByRole("button", { name: "Use keys" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import .env…" }));
+  }, () => {
+    fireEvent.change(screen.getByLabelText("Target project"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Target environment"), { target: { value: "dev" } });
+    fireEvent.change(screen.getByLabelText("Paste the .env contents"), { target: { value: `FAKE_KEY=${NEW_SECRET}` } });
+  }, "Review import"],
+] as const) {
+  test(`${form}: a native answer that the session is locked drops what was typed, before any lock event`, async () => {
+    boot({
+      [command]: () => { throw { kind: "locked", message: "The session is locked or expired. Unlock the vault again." }; },
+      vault_dismiss_warnings: () => undefined,
+    }, () => [key()]);
+    await open();
+    type();
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: submit })); });
+    expect(native.invoke.mock.calls.filter(([name]) => name === command)).toHaveLength(1);
+    expect([...document.querySelectorAll("input, textarea")].map((field) => (field as HTMLInputElement).value).join()).not.toContain(NEW_SECRET);
+    expect(screen.getByRole("button", { name: "Unlock vault" })).toBeTruthy();
+  });
+}
+
 test("a pending rotation cannot be cancelled or closed, so no cancel hides a request that may commit", async () => {
   let finish!: (value: unknown) => void;
   boot({ key_rotate: () => new Promise((done) => { finish = done; }) }, () => [key()]);

@@ -2766,13 +2766,18 @@ mod tests {
         // A text that AKM cannot read has no names to give, and is still not lost in silence.
         for old in [
             &b"PORT=1\nPORT=2\n"[..],
+            // Node and python-dotenv read one value here, and its second line is not a name.
+            b"ONE_KEY=`fake first line\nFRAGMENT=hidden`\n",
+            b"ONE_KEY='it\\'s fake\nFRAGMENT=hidden'\n",
             b"\xff\xfeP\0",
             &[b'#'; 300 * 1024],
         ] {
             fs::write(&target, old).unwrap();
             let no = ScriptedConfirm::new(false);
             assert!(save("app", &no).unwrap().is_none());
-            assert!(no.shown.lock().unwrap()[0].starts_with("AKM cannot list what "));
+            let shown = no.shown.lock().unwrap().join("\n");
+            assert!(shown.starts_with("AKM cannot list what "), "{shown}");
+            assert!(!shown.contains("FRAGMENT"), "{shown}");
             assert_eq!(fs::read(&target).unwrap(), old);
         }
 

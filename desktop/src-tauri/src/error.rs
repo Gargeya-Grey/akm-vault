@@ -49,7 +49,9 @@ impl From<Error> for CommandError {
     fn from(error: Error) -> Self {
         match &error {
             Error::VaultNotFound(path) => Self::new("notFound", format!("No vault at {path}.")),
-            Error::Locked => Self::new("locked", "Another writer is saving this vault. Try again shortly."),
+            // Not "locked": that kind says that the session is over, and the page then drops what
+            // was typed. This refusal passes in a moment, and the session goes on (EU-05).
+            Error::Locked => Self::new("busy", "Another writer is saving this vault. Try again shortly."),
             Error::VaultChangedOnDisk => Self::new("changedOnDisk", "The vault changed on disk. Your change was not saved. Reload before trying again."),
             Error::UpgradeRequired => Self::new("upgradeRequired", "Confirm the KDBX 4.1 upgrade before writing this vault."),
             Error::Open(_) => Self::new("open", "That password does not open this vault, or the file is not a supported KDBX vault."),
@@ -66,6 +68,14 @@ impl From<Error> for CommandError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The page ends its session on "locked" and drops a typed secret with it, so a save that only
+    /// has to wait for another writer needs a kind of its own.
+    #[test]
+    fn another_writer_is_never_reported_as_a_locked_session() {
+        assert_eq!(CommandError::from(Error::Locked).kind, "busy");
+        assert_eq!(CommandError::locked().kind, "locked");
+    }
 
     #[test]
     fn explicit_upgrade_requirement_has_a_distinct_ipc_error_kind() {

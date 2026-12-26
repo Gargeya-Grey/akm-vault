@@ -100,8 +100,8 @@ fn the_lines_that_a_save_over_a_file_removes_are_named_or_counted() {
 
     // The rest of a secret over several lines never comes back as a name.
     assert_eq!(
-        lost("KEPT=\"it's \\\"x\\\"\nfakeTail==\"\nPORT=1"),
-        of("PORT", 0)
+        lost("KEPT='fake \"x\"\nfakeTail=='\n# it's `fake`\nPORT=1"),
+        of("PORT", 1)
     );
     assert_eq!(lost("KEPT=fake-part\nfakeTail=="), of("", 1));
     assert_eq!(lost("KEPT=fake-part\nfakeTail="), of("", 1));
@@ -112,6 +112,16 @@ fn the_lines_that_a_save_over_a_file_removes_are_named_or_counted() {
         "KEPT=fake\rPORT=1",
         "PORT=1\nPORT=2",
         "two words",
+        // Other readers do not end these values where AKM does, so FRAGMENT can be a part of one.
+        "KEPT=`fake first line\nFRAGMENT=hidden`",
+        "KEPT='it\\'s fake\nFRAGMENT=hidden'",
+        "KEPT='fake\\'\nFRAGMENT=hidden'",
+        "KEPT=\"fake\\\\\"\nFRAGMENT=hidden\"",
+        "KEPT=\"it's \\\"x\\\"\nfakeTail==\"\nFRAGMENT=1",
+        "KEPT=fake\\\nFRAGMENT=hidden",
+        "KEPT=it's\nFRAGMENT=hidden'",
+        "KEPT= \nFRAGMENT=hidden",
+        "KEPT='fake'#\\\nFRAGMENT=hidden",
     ] {
         assert_eq!(lost(unreadable), None, "{unreadable:?}");
     }

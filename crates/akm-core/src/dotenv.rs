@@ -146,7 +146,7 @@ pub fn document(entries: &[(String, String)]) -> Zeroizing<String> {
 /// far, and the value being read, are cleared on every way out, also an error (FW-09). The
 /// caller clears the text that it passes and the entries that it gets.
 pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
-    read(input, is_valid_env_var).map(|(entries, _)| entries)
+    read(input, is_valid_env_var).map(|read| read.entries)
 }
 
 /// What a `.env` file holds that an export does not write, so a save over the file removes it.
@@ -159,7 +159,8 @@ pub struct Lost {
 }
 
 /// Compares the file that a save replaces with the names that the save writes (EU-03).
-/// `None`: the text does not follow the AKM profile, so nothing here can say what it holds.
+/// `None`: the text does not follow the AKM profile, or other readers do not end each value where
+/// AKM does, so nothing here can say what it holds.
 ///
 /// It takes the names that other programs use too (`port`, `app.name`), which an import refuses.
 /// A name comes from a text that parses as a whole, because in a broken one the rest of a secret
@@ -173,12 +174,12 @@ pub fn lost(old: &str, written: &[String]) -> Option<Lost> {
                 .chars()
                 .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
     };
-    let (entries, comments) = read(old, named).ok()?;
+    let read = read(old, named).ok()?;
     let mut lost = Lost {
         names: Vec::new(),
-        others: comments,
+        others: read.comments,
     };
-    for (name, value) in &*Zeroizing::new(entries) {
+    for (name, value) in &*Zeroizing::new(read.entries) {
         if written.contains(name) {
             continue;
         }
@@ -188,11 +189,35 @@ pub fn lost(old: &str, written: &[String]) -> Option<Lost> {
             lost.names.push(name.clone());
         }
     }
-    Some(lost)
+    (read.same_ends || lost.names.is_empty()).then_some(lost)
 }
 
-/// `parse` for the names that `valid` takes, with the number of the comments.
-fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, String)>, usize)> {
+struct Read {
+    entries: Vec<(String, String)>,
+    comments: usize,
+    /// Every value ends at the same place for the other readers too (`ends_differ`).
+    same_ends: bool,
+}
+
+/// Whether another reader can take more lines into a value than AKM does. Then a line that AKM
+/// reads as `NAME=value` can be a part of a secret. `raw` is the value as the file holds it, with
+/// its quotes: some readers take backticks as quotes, some take a backslash before a quote as an
+/// escape in every kind of quote, a shell also joins a line that ends in a backslash, and Node
+/// takes the next line for a value of blanks only.
+fn ends_differ(raw: &str, quote: Option<char>) -> bool {
+    match quote {
+        Some('\'') => raw.contains("\\'"),
+        Some(_) => raw.contains("\\\"") || raw.contains('`'),
+        None => {
+            raw.contains(['\'', '"', '`'])
+                || raw.ends_with('\\')
+                || !raw.is_empty() && raw.trim_matches([' ', '\t']).is_empty()
+        }
+    }
+}
+
+/// `parse` for the names that `valid` takes, with what `lost` needs to know about the text.
+fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<Read> {
     if input.len() > MAX_BYTES {
         return Err(Error::Invalid(format!(
             "the file is larger than {} KiB ({} bytes)",
@@ -211,6 +236,7 @@ fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, Strin
     let mut out: Zeroizing<Vec<(String, String)>> = Zeroizing::new(Vec::new());
     let mut names: HashSet<&str> = HashSet::new();
     let mut comments = 0;
+    let mut same_ends = true;
     let mut position = 0;
     // The number of the line that starts at `position`. It is counted as the parse goes, so
     // the work stays linear in the size of the document (CORE-R2-06).
@@ -273,6 +299,9 @@ fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, Strin
                 }
                 reject_lone_cr(tail, close_line)?;
                 comments += usize::from(!trimmed_tail.is_empty());
+                // A shell reads on when the `#` follows the closing quote directly.
+                same_ends &=
+                    !ends_differ(&input[value_start..close], Some(quote)) && !tail.starts_with('#');
                 check_statement_lines(input, position, tail_end, first)?;
                 (value, (tail_end + 1).min(input.len()), close_line + 1)
             }
@@ -286,6 +315,7 @@ fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, Strin
                     })
                     .map_or(after_equals.len(), |(index, _)| index);
                 comments += usize::from(comment < after_equals.len());
+                same_ends &= !ends_differ(&after_equals[..comment], None);
                 (
                     Zeroizing::new(
                         after_equals[..comment]
@@ -303,7 +333,11 @@ fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, Strin
         line_number = next_line;
     }
 
-    Ok((std::mem::take(&mut *out), comments))
+    Ok(Read {
+        entries: std::mem::take(&mut *out),
+        comments,
+        same_ends,
+    })
 }
 
 fn at_line(line: usize, message: String) -> Error {
