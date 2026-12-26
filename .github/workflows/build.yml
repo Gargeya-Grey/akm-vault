@@ -118,11 +118,16 @@ jobs:
           "KPXC_CLI=$($cli.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Independent reader and writer interoperability
         run: python tools/verify_keepassxc.py --akm target/release/akm.exe --keepassxc "$env:KPXC_CLI"
+      # One command in each check step from here on: PowerShell reports only the exit code of the last
+      # command, so a failure of an earlier one passed (run 51933805638, the no-network check).
+      # The check also reads the crates of the other targets, and a Windows build does not fetch them.
+      - name: Fetch the locked crates of every target
+        run: cargo fetch --locked
       - name: No-network check
-        run: |
-          python tools/check_no_network.py
-          python tools/test_check_no_network.py
-      # After the build steps, so the crates that the no-network check reads are fetched.
+        run: python tools/check_no_network.py
+      - name: No-network check test (a planted network crate fails)
+        run: python tools/test_check_no_network.py
+      # After the fetch, because the snapshot runs the no-network check too.
       - name: A one-commit snapshot of this commit passes its own checks (U4-R1-05)
         run: python tools/test_snapshot_runs_its_checks.py
       # tools/check_dependencies.ps1 (FINDINGS.md FR-23) needs cargo-audit and cargo-deny, which the
@@ -141,14 +146,15 @@ jobs:
       - name: Dependency checks (cargo audit, cargo deny, npm audit)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_dependencies.ps1
       - name: Third-party notices are current (FR-25)
-        run: |
-          python tools/generate_third_party_notices.py --check
-          python tools/test_third_party_notices.py
+        run: python tools/generate_third_party_notices.py --check
+      - name: Third-party notices test
+        run: python tools/test_third_party_notices.py
+      - name: Install the second KDBX reader (kdbxweb)
+        working-directory: tools/verify_kdbxweb
+        run: npm ci
       - name: Second KDBX reader (kdbxweb)
         working-directory: tools/verify_kdbxweb
-        run: |
-          npm ci
-          node verify.mjs --akm ../../target/release/akm.exe
+        run: node verify.mjs --akm ../../target/release/akm.exe
       - name: Collect development artifacts and checksums
         shell: pwsh
         run: |

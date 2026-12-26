@@ -72,6 +72,25 @@ test("export controls stay locked until a specific project and environment are s
   }
 });
 
+// EU-02: no way to write some values suits every program that reads a .env file.
+for (const [what, names, says] of [
+  ["names the variables that programs read differently", ["FAKE_DOLLAR", "FAKE_SLASHES"], "Some programs do not read these values as AKM wrote them: FAKE_DOLLAR, FAKE_SLASHES."],
+  ["says nothing more when every program reads the file alike", [], null],
+] as const) {
+  test(`a saved .env file ${what}`, async () => {
+    mocks.keys.mockResolvedValueOnce([{ project: "demo", environment: "dev" }]);
+    mocks.saveEnv.mockResolvedValueOnce({ path: "C:/fake/.env", readDifferently: names });
+    await act(async () => { render(<UseKeys />); });
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Environment"), { target: { value: "dev" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save .env…" })); });
+    const text = screen.getByText(/Saved plaintext secrets to C:\/fake\/\.env\./).textContent!;
+    if (says === null) expect(text).not.toContain("Some programs");
+    else expect(text).toContain(says);
+  });
+}
+
 test("import sends one request with the chosen scope and has no in-page confirm step", async () => {
   render(<UseKeys />);
   fillImport("OPENAI_API_KEY=dev-secret\nSTRIPE_KEY=second-secret");

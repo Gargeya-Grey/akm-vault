@@ -11,6 +11,7 @@ each required check that this test does not run, with the reason. It does not ru
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,9 @@ import git_child  # noqa: E402
 
 AUTHOR = "Snapshot Check <snapshot@example.invalid>"
 PYTHON = [sys.executable]
+# PowerShell 7 puts its own module folders in PSModulePath. Windows PowerShell 5.1 that Python starts
+# inherits them, and then cannot load Get-FileHash. Without the variable it uses its own folders.
+ENVIRONMENT = {name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"}
 POWERSHELL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
 CHECKS = [
     ("docs check", PYTHON + ["tools/check_docs.py"]),
@@ -65,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix="akm-snapshot-checks-") as folder, git_c
     failures += count != "1"
     for name, command in CHECKS:
         start = time.monotonic()
-        done = subprocess.run(command, cwd=out, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        done = subprocess.run(command, cwd=out, env=ENVIRONMENT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         ok = done.returncode == 0
         print(f"{'ok  ' if ok else 'FAIL'} {name} passes inside the snapshot ({time.monotonic() - start:.0f} s)")
         if not ok:

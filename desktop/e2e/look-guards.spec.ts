@@ -36,7 +36,9 @@ function tokenColour(page: Page, name: string) {
 
 // Class I: every dialog in the app. The inventory is `grep -rn "role=\"dialog\"" desktop/src`:
 // KeyDetail, KeyForm (add and edit), RotateDialog, ConfirmDialog (move to the Recycle Bin, delete
-// for good, format upgrade) and the Use keys import drawer.
+// for good, format upgrade) and the Use keys import drawer. A refused form shows its message and a
+// Reload button in the row of its buttons (EU-06, EU-08).
+const CHANGED = { kind: "changedOnDisk", message: "The vault changed on disk. Your change was not saved. Reload before trying again." };
 const openers: { name: string; open: (page: Page) => Promise<void>; options?: Parameters<typeof installNativeBoundaryMock>[4] }[] = [
   { name: "the Add key drawer", open: (page) => page.getByRole("button", { name: "Add key", exact: true }).click() },
   {
@@ -77,6 +79,36 @@ const openers: { name: string; open: (page: Page) => Promise<void>; options?: Pa
       await page.locator(".key-row").first().click();
       await page.getByRole("button", { name: "Rotate secret" }).click();
       await expect(page.getByRole("dialog", { name: "Rotate secret" })).toBeVisible();
+    },
+  },
+  {
+    name: "the refused Add key drawer",
+    options: { refusals: { key_add: CHANGED } },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Add key", exact: true }).click();
+      await page.getByLabel("Title").fill("Fake OpenAI");
+      await page.getByLabel("Secret").fill("fake-secret-value");
+      await page.getByRole("dialog").getByRole("button", { name: "Add key" }).click();
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Reload vault" })).toBeVisible();
+    },
+  },
+  {
+    name: "the refused delete confirmation",
+    options: { refusals: { key_remove: CHANGED } },
+    open: async (page) => {
+      await page.locator(".key-row").first().click();
+      await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Move to Recycle Bin" }).click();
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Reload vault" })).toBeVisible();
+    },
+  },
+  {
+    name: "a form that asks before it drops typed text",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Add key", exact: true }).click();
+      await page.getByLabel("Title").fill("Fake OpenAI");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Keep editing" })).toBeFocused();
     },
   },
   {
@@ -233,12 +265,18 @@ for (const theme of ["light", "dark"]) {
   });
 
   test(`${theme}: the lock screen keeps its controls and its text with enlarged text`, async ({ page }) => {
-    await open(page, theme);
-    await emitLock(page);
-    await expect(page.getByRole("button", { name: "Unlock vault", exact: true })).toBeVisible();
+    await installNativeBoundaryMock(page, theme, undefined, undefined, { vaultMissing: true });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "AKM cannot find your vault." })).toBeVisible();
     const found: [string, string[]][] = [];
-    for (const mode of ["unlock", "create"]) {
+    for (const mode of ["missing", "create", "unlock"]) {
       if (mode === "create") await page.getByRole("button", { name: "Create a new vault instead" }).click();
+      if (mode === "unlock") {
+        // The page as it is after a lock, with the vault in place.
+        await open(page, theme);
+        await emitLock(page);
+        await expect(page.getByRole("button", { name: "Unlock vault", exact: true })).toBeVisible();
+      }
       for (const { height, font } of enlarged) {
         await page.setViewportSize({ width: 900, height });
         await setRootFont(page, font);
@@ -418,10 +456,10 @@ test("the wheel scrolls an open list, later options stay clickable, and the keyb
   const box = (await menu.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (let turn = 0; turn < 5; turn += 1) await page.mouse.wheel(0, 200);
-  await expect.poll(() => menuScroll(page)).toBeGreaterThan(400);
-  const settled = await menuScroll(page);
+  // All five turns must arrive before the list is judged to stay where it is.
+  await expect.poll(() => menuScroll(page)).toBe(1000);
   await page.waitForTimeout(150);
-  expect(await menuScroll(page)).toBe(settled);
+  expect(await menuScroll(page)).toBe(1000);
   const later = page.locator(".select-option", { hasText: "env-020" });
   await later.click();
   await expect(page.locator("#filter-environment")).toHaveValue("env-020");

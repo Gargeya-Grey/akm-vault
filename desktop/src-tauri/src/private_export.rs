@@ -1,9 +1,11 @@
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
 };
+
+use zeroize::Zeroizing;
 
 use crate::{error::CommandError, review_window::review_path};
 
@@ -320,6 +322,36 @@ impl PreparedExport {
 pub struct Chosen {
     path: PathBuf,
     approved: Option<File>,
+}
+
+impl Chosen {
+    /// Whether the export replaces a file.
+    pub fn replaces(&self) -> bool {
+        self.approved.is_some()
+    }
+
+    /// Refuses a destination that an export cannot take, before anything asks about the file.
+    pub fn check(
+        &self,
+        protected: &[PathBuf],
+        protected_dirs: &[PathBuf],
+    ) -> Result<(), CommandError> {
+        validate_destination(&self.path, protected, protected_dirs).map(|_| ())
+    }
+
+    /// The bytes of the file that the export replaces, up to one more than `limit`. They can hold
+    /// secrets, so they stay in one buffer that is cleared.
+    pub fn replaced(&self, limit: usize) -> Result<Zeroizing<Vec<u8>>, CommandError> {
+        // One byte more than the read can fill, so the buffer never grows.
+        let mut bytes = Zeroizing::new(Vec::with_capacity(limit + 2));
+        if let Some(mut file) = self.approved.as_ref() {
+            file.seek(SeekFrom::Start(0)).map_err(io)?;
+            file.take(limit as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(io)?;
+        }
+        Ok(bytes)
+    }
 }
 
 /// Reads the answer of the save window. Call it as soon as the window returns: a file that

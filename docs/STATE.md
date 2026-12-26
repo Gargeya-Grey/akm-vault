@@ -1,9 +1,12 @@
 # Current state
 
-Updated 2026-11-14. Replace this file's sections when they change. History lives in Git.
+Updated 2026-12-26. Replace this file's sections when they change. History lives in Git.
 
 ## Status
 
+- **The GitHub repository stays public, and AKM becomes open source** (owner, 2026-12-26: "I want to open source this. I want people to use it for themselves as well."). This answers EU-35 in [FINDINGS.md](FINDINGS.md). The gates of [AGENTS.md](../AGENTS.md) stay: a merge, a release or an installer, signing, real secrets and the owner-present tests each need the owner's yes in chat.
+- **Fix round 1 of the end-user review is done and waits for the owner's yes to merge** (branch `fix/end-user-round-1`, one pull request to `main`; owner, 2026-12-26: "go"). EU-01 to EU-09 are fixed, not accepted, each with a test that failed first. Its one [review](reviews/2026-12-26-end-user-round1-review1.md) failed with 2 P2 and 1 P3 (the ER1 rows in [FINDINGS.md](FINDINGS.md)); all three are fixed, not accepted (`39907d6` and this file). EU-10 to EU-34 stay open.
+- **End-user review, 2026-12-26** ([review](reviews/2026-12-26-end-user-review.md)), at the owner's request: 15 P2 and 19 P3 (EU-01 to EU-34). It asked what stops or hurts a person who uses AKM every day. No product code changed. A copy of `f77985e` passed every Rust (716), page (788) and browser (196) test, so the tests do not see these findings. The score stays the measured 91.75/100.
 - **The gate campaign is on `main`, and the owner starts to use AKM** (owner, 14 Nov 2026). Pull request 11 is merged with the owner's yes, without CI: GitHub did not start the job (billing). Pull request 10 is closed as superseded; GitHub shows pull request 9 as merged, because its commits reached `main` with pull request 11. The merged branches, local and remote, and their worktrees are deleted. The test data of the app folders (the settings that selected a fake vault, the web view data of the proof runs and two fake journals) is in `<archive>\2026-11-14-test-app-data-before-first-use\`, so the owner starts with empty app folders. The owner-present tests of [FIRST_USE.md](FIRST_USE.md) have not run; the owner chose to start before them.
 - **Phase two is on `main`.** Units 1c, 1h, 1b, 2, 3 and 4, security proposals A1 to A3, and the tools landed through PR #7, merged on 2026-11-08 with the owner's yes, after green CI. The branch is deleted. The owner authorized all of them on 2026-11-07 and let the implementer decide the design questions; each decision is under "Decisions for the owner's veto" in `docs/design/unit*.md`.
 - **Reviews: two at most for phase two** (owner, 2026-11-07), by Codex GPT-6.1 Terra at max effort. Both failed. [Review 1](reviews/2026-11-07-phase2-review1.md): 8 P2 and 1 P3, fixed by fault class (P2R1 rows). [Review 2](reviews/2026-11-07-phase2-review2.md): 4 P2 and 1 P3 (P2R2 rows). Units 1c, 1b and the tools failed twice, so patching stopped and the owner chose one redesign per finding, with no third review: the fetch tool never deletes; the native dialog is the review; every vault command names its session; a seen fingerprint wins. Each redesign has tests that failed first and caught mutants. No reviewer has read the redesigns, so every phase two fix stays "fixed, not accepted".
@@ -92,27 +95,26 @@ The CLI is complete and proved. The desktop app is the product that the owner wi
 
 ## Last full check run
 
-On `168dbca`, the head of `gate/integration` after fix round 4 (2026-11-14, fake data only, Rust builds in `<build>`). Every one of the 30 steps of the run exited 0.
+On the source of `6e0b5bc`, the end of end-user fix round 1 with the updated libraries (2026-12-26, fake data only, Rust builds in `<build>`).
 
-- Rust: `cargo fmt --check` and Clippy (`-D warnings`) clean. `cargo test --workspace --offline --locked --no-fail-fast`: 716 passed, 0 failed, 2 ignored. Three tests that need a real symbolic link printed NOT RUN: this account has no symbolic-link privilege.
-- Frontend: `npm run build` exit 0; `npm test` 788 passed in 46 files; `npm run test:ui` 196 passed in headless Edge (mocked native boundary). The Tauri release build exit 0; the setup program was built and not installed.
-- Security checks: `check_no_network.py` and its test PASS. `check_dependencies.ps1` PASS.
-- Real readers on the `akm.exe` below: KeePassXC 2.8.0 interchange PASS; kdbxweb interchange PASS (a key with no username has an empty `UserName` field, FX-03).
-- CLI on the release build, through the verification skill's helper: 37 steps PASS.
-- Tools: `check_docs.py` PASS in the fast mode and in the full mode. The five Python tool tests, the notices check and its test, and the five PowerShell tool tests: all exit 0. The publication scan of the tree is clean.
-- Native GUI proofs on the builds below: `-JournalOnly` 28 checks PASS; `-JournalExportOnly` 8 checks PASS. No clipboard access, no minimize. The settings file was byte-identical afterwards (`dacba49a…9115`), and no `akm-desktop` process remained. The transcripts are local, in `<archive>\2026-11-14-repo-scratch\scratch\gate`.
-- CI: no result. Pull request 11 held the branch and is merged. GitHub did not start the CI job: its note says that recent account payments have failed or the spending limit needs to be increased. The last CI run that ran is of 8 Nov 2026.
-- Not run: R4-04, the real clipboard test, the full native GUI proof, the native import dialog, the terminal window of a real launch, a real window hide, a real OS lock, suspend and idle wait, a real lock while a copy stalls, the replace prompt of the real save window, Windows text at 150 and 200 percent, install on a clean computer, real high-contrast themes and a real screen reader. They need the owner present ([FIRST_USE.md](FIRST_USE.md)).
+- Rust: `cargo fmt --check` and Clippy (`-D warnings`) clean. `cargo test --workspace --offline --locked --no-fail-fast`, run by package: 724 passed, 0 failed, 2 ignored. Three tests that need a real symbolic link printed NOT RUN: this account has no symbolic-link privilege.
+- Frontend: `npm run build` exit 0; `npm test` 843 passed in 49 files; `npm run test:ui` 220 passed in headless Edge (mocked native boundary). The Tauri release build exit 0; the setup program was built and not installed.
+- A flaky browser test, repaired in `1bbdcc1`: the wheel test took its reference before the last wheel turn arrived. It waits for all turns now, and 15 of 15 runs passed. A second one, repaired in `6e0b5bc`: Playwright scrolls a form itself when it has to try a click again, so the scroll test presses keys now; 30 of 30 runs passed on a busy computer, and the test still fails without the CSS that it protects.
+- Real reader on the `akm.exe` below: KeePassXC 2.8.0 interchange PASS, and kdbxweb PASS. `check_no_network.py` PASS. `check_dependencies.ps1` PASS after the updates of SEC-07 and the listed notice of SEC-06. `check_docs.py` PASS in the fast mode and in the full mode. `generate.py --check` PASS (python-dotenv, Node and Bash read the `.env` writer's table).
+- Publication: the scan of the head is clean. It refuses `84789fd`, `b4c3e2c` and `c3953cc` for one stale checksum in `opaque-files.txt`, which `7fcd83f` corrects; the file holds made-up fixture values only. Each outgoing commit was read. GitHub shows no secret alert.
+- Not run in this round, because it needs the owner: every mode of `verify_windows_app.ps1` (it replaces the owner's settings for its run). So no real window has shown the new screens or the new question of Save .env. The two journal modes of that script last ran on `168dbca` (2026-11-14). `test_snapshot_runs_its_checks.py`, started from PowerShell 7.7.1 as in CI, passed 11 of its 12 checks on `ac2eede`; the twelfth, the test of the snapshot tool, passes since `6e0b5bc`.
+- CI: GitHub starts it again. The first run (51933805638, on `b4eeee2`) passed every step up to the snapshot check, which had never run on GitHub, and failed there: PowerShell 7 hands its module path to Windows PowerShell 5.1, and the crates of the other targets were not fetched. `fa7f1e1` corrects both, and gives each check its own step, because the failed no-network check had passed as a step. The checks of the pull request show the result of the next run.
+- Never run: R4-04, the real clipboard test, the full native GUI proof, the native import dialog, the terminal window of a real launch, a real window hide, a real OS lock, suspend and idle wait, a real lock while a copy stalls, the replace prompt of the real save window, Windows text at 150 and 200 percent, install on a clean computer, real high-contrast themes and a real screen reader. They need the owner present ([FIRST_USE.md](FIRST_USE.md)).
 
 ## Builds under test
 
-Builds of `168dbca`, all unsigned and not installed by an agent, SHA-256. They are in `<build>\release`. The third full review scored the builds of `4436dee`; these builds hold fix round 4 on top of it, and no full review has scored them.
+Builds of the source of `6e0b5bc`, all unsigned and not installed, SHA-256. No full review has scored them; the score of 91.75 is of the builds of `4436dee`.
 
-- `akm-desktop.exe` `afd93ea6f21e375d0d52de2b3548fa39ef7387dcc81ef40a95fb678df0ca8248`
-- `akm.exe` `f59ef72302c60f1713f0cc3cec60c7ba37d3ff535170f7bd80ca653b7d2f5ffb`
-- `AKM_0.1.0_x64-setup.exe` `5297970c3c65183d1c1f126930a4713021306480c9384e66eb9c07d4ac44ac82`, in `<build>\release\bundle\nsis`
+- `akm-desktop.exe` `90f8d15310c8c169ba869b1a177c0309b8bed94ce805a0b9989ee6a2c3bf33ad`
+- `akm.exe` `6aff64703f0d5568ff9a6b5aa2a427d28778a2476e7287e549a8149ebb89d085`
+- `AKM_0.1.0_x64-setup.exe` `7f189ba9c26acd168b40f90b194039aa433f7a62305a63f136433ccd08d062e5`
 
-Each CI run uploads its own build with a `SHA256SUMS.txt`, and keeps it for 90 days. No CI run exists for these builds.
+The build folder was temporary and is deleted; build again from the merged source for the owner-present tests. Each CI run uploads its own build with a `SHA256SUMS.txt`, and keeps it for 90 days.
 
 ## Stop rule: the owner's decisions (2026-11-07)
 
@@ -202,14 +204,34 @@ One class is new in review 2: work without a bound on bytes that are not authent
 
 **Gates that need the owner.**
 
-1. GitHub Actions billing. CI has not run since 8 Nov 2026.
+1. GitHub Actions billing: no longer open. GitHub starts CI again since 2026-12-26.
 2. A rule that lets a disposable CI runner run the clipboard, real-window and install proofs (AGENTS.md, Safety). Unit 4 writes the workflow and the proposed wording.
 3. OS lock, suspend and a real idle wait on the owner's computer ([FIRST_USE.md](FIRST_USE.md)).
 4. Each merge. Publisher signing. The choice to publish.
 
 ## Next action
 
-The path is in "Destination, measures and path" above. The third full review gave 91.75/100 on the builds of `4436dee`, so the first part of the release gate is met. The one next action: the owner-present tests of [FIRST_USE.md](FIRST_USE.md), on the builds of `168dbca` ("Builds under test"). They need the owner.
+The path is in "Destination, measures and path" above. **The one next action: the owner's yes to merge the pull request of `fix/end-user-round-1`.** After the merge, in this order: a build of `main`, and the owner-present tests of [FIRST_USE.md](FIRST_USE.md) on it. The planner put the tests after the round (2026-12-26, for the owner's veto), because the round changes the screens that they test.
+
+**What remains before a stranger can download AKM.** The repository is public, and the documents say so. Private vulnerability reporting, secret scanning and push protection are on. Each open step is an owner gate:
+
+1. The merge of the pull request.
+2. The owner-present tests ([FIRST_USE.md](FIRST_USE.md)), with the P1 choice of R4-04.
+3. The release key: a minisign key pair on the owner's computer, free ([RELEASING.md](RELEASING.md), step 1). Without a publisher certificate Windows shows a SmartScreen warning.
+4. One install, upgrade and uninstall test on a clean computer. It has never run.
+5. The tag and the first release ([RELEASING.md](RELEASING.md), steps 3 to 5). The release files come from a CI run; GitHub starts CI again since 2026-12-26.
+
+After that, or before it if the owner prefers: the open rows EU-10 to EU-15 (P2), of which EU-10, the import that refuses most ordinary `.env` files, meets a new user first.
+
+**Fix round 1 of the end-user review (26 Dec 2026).** Decisions of the planner, for the owner's veto:
+
+- **Publication.** The end-user review and its open rows go to the public repository together with the fixes of EU-01 to EU-09. [SECURITY.md](../SECURITY.md) already sends readers to [FINDINGS.md](FINDINGS.md) for the open defects, and no release exists. The public history stays, in place of the one-commit snapshot of RELEASING.md step 2: it is public already, and a search of it found no key (an aid, not a proof). Veto effect: a new history of one commit.
+- **A refused rotation keeps the typed secret (EU-05).** This replaces the rule of [design/unit2.md](design/unit2.md) D3 that cleared it. The field is masked, and a lock, a close or a success still clears it. Veto effect: a refused save loses a secret that many providers show once.
+- **A form with typed text (EU-07).** A click beside it does nothing. Escape asks "Discard what you typed?". Cancel and Close still close it at once.
+- **A secret of several lines (EU-01)** is kept exactly, and the field is then read-only with a Clear button. A masked field cannot show where a line ends, so an edit in the middle would be a guess.
+- **The notice of a changed vault (EU-04)** never reloads by itself. The keys on the screen stay old until the person selects Reload now.
+- **The question of Save .env (EU-03, ER1-01)** names variables only in a file that every common reader splits in the same places, and else asks about the file as a whole. It never shows a value.
+- **"Another writer is saving this vault"** has the kind "busy" and no longer "locked" (ER1-02). "Locked" now always means that the session is over, and the page then drops what was typed.
 
 **Fix round 4 and its diff review (14 Nov 2026).** Decisions of the planner, for the owner's veto:
 
@@ -244,7 +266,7 @@ The full checks ran on the merged tree of fix round 2 (`bc28959`) and passed. Th
 Open with the owner:
 
 1. One hour for the six owner-present tests (step 3 of the path). The owner's yes in chat allows one attempt of each test. They are the second part of the release gate, and the reason that two reviewers would not use the desktop app.
-2. GitHub Actions billing. GitHub refuses to start every CI job since 13 Nov 2026: "recent account payments have failed or your spending limit needs to be increased". The agent's token cannot read the billing pages (they need the `user` scope), so the owner checks Billing and plans in the account settings. CI has not run since 8 Nov 2026 (0.25 point).
+2. GitHub Actions billing. GitHub refuses to start every CI job since 13 Nov 2026: "recent account payments have failed or your spending limit needs to be increased". The agent's token cannot read the billing pages (they need the `user` scope), so the owner checks Billing and plans in the account settings (0.25 point). No longer open: GitHub starts CI again since 2026-12-26.
 3. The signing decision (1.0 point) and an install on a clean computer (0.5 point).
 4. The veto on the decisions of 2026-11-13: the planner's decisions of step 4 and of this section; the test removals of step 5; the Windows notification is removed (merged as `785748a`; Settings has no Reminders section, and a `reminders.json` file from an earlier version stays on disk untouched), the backup promise is narrower, and AGENTS.md has three changed rules (`git revert 41f96fd` takes them back).
 5. The active GitHub account of the owner's computer belongs to another project and cannot read this repository. Leave it as it is (owner, 14 Nov 2026); an agent uses this repository's account inside each command.
@@ -258,6 +280,7 @@ Small open items: one deleted test checked that the configuration holds no autos
 - `<archive>\2026-11-01-local-evidence\` keeps the ignored local files that the cleanup moved out. `<archive>\2026-11-07-leaked-test-journal\` keeps the 1288 fake journals that tests wrote to the real journal folder before the guard (1B-C-01).
 - `<archive>\proofs\` keeps the verification skill's transcripts.
 - `<archive>\2026-11-14-repo-scratch\` keeps the ignored scratch folders of the checkout (`.scratch` and `desktop\.scratch`: logs, probe scripts and screenshots of fake data) from the work up to 14 Nov 2026. `.scratch\cargo-tools` stays in the checkout.
-- The checkout has no other worktree and no branch but `main`. The last two worktrees, a mutation probe and the superseded branch `t3/frontend-native-message-clock` (`main` fixed U2-C-02 in `3f0b7dc`), were deleted with the owner's yes on 2026-11-14.
+- `<archive>\2026-12-26-end-user-review\` keeps the probe scripts, the results and ten screenshots of the end-user review (fake data).
+- The checkout has no other worktree, and one branch beside `main`: `fix/end-user-round-1`, local and remote, until its pull request is merged. The last two worktrees, a mutation probe and the superseded branch `t3/frontend-native-message-clock` (`main` fixed U2-C-02 in `3f0b7dc`), were deleted with the owner's yes on 2026-11-14.
 - `<archive>\2026-11-14-test-app-data-before-first-use\` keeps the app data of the test period: the settings file that selected a fake vault (SHA-256 `dacba49a…9115`), the web view data, and the two fake journals and mapping file of the real journal folder. Since then the app folders belong to the owner (AGENTS.md, Safety).
 - The old builds in `target\debug` and `target\release` were deleted on 2026-11-07 to free disk space; the unit 1a hashes are in Git history. The checkout's `target` folder was deleted again on 2026-11-14; the builds under test are in `<build>`.

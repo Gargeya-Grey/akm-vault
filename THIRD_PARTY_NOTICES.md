@@ -61,7 +61,7 @@ The crates that the workspace programs (`akm-cli` and `akm-desktop`) reach throu
 | colorchoice | 1.0.5 | MIT OR Apache-2.0 |
 | const-oid | 0.10.2 | Apache-2.0 OR MIT |
 | constant_time_eq | 0.4.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
-| cookie | 0.18.2 | MIT OR Apache-2.0 |
+| cookie | 0.18.4 | MIT OR Apache-2.0 |
 | cpubits | 0.1.1 | MIT OR Apache-2.0 |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 |
@@ -105,7 +105,7 @@ The crates that the workspace programs (`akm-cli` and `akm-desktop`) reach throu
 | flate2 | 1.1.10 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
-| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
 | fs2 | 0.4.3 | MIT/Apache-2.0 |
 | generic-array | 0.14.7 | MIT |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
@@ -209,7 +209,7 @@ The crates that the workspace programs (`akm-cli` and `akm-desktop`) reach throu
 | serde_core | 1.0.229 | MIT OR Apache-2.0 |
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 |
 | serde_spanned | 1.1.2 | MIT OR Apache-2.0 |
 | serde_with | 3.24.0 | MIT OR Apache-2.0 |
@@ -261,7 +261,7 @@ The crates that the workspace programs (`akm-cli` and `akm-desktop`) reach throu
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 |
-| url | 2.5.8 | MIT OR Apache-2.0 |
+| url | 2.5.9 | MIT OR Apache-2.0 |
 | urlpattern | 0.6.0 | MIT |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
 | utf8parse | 0.2.2 | Apache-2.0 OR MIT |
@@ -384,8 +384,8 @@ The authors that each package's manifest declares (Cargo `authors`; package.json
 - cmov 0.5.4 (crate): author in the manifest: RustCrypto Developers
 - const-oid 0.10.2 (crate): author in the manifest: RustCrypto Developers
 - constant_time_eq 0.4.2 (crate): author in the manifest: Cesar Eduardo Barros <cesarb@cesarb.eti.br>
-- cookie 0.18.2 (crate): author in the manifest: Sergio Benitez <sb@sergio.bz>
-- cookie 0.18.2 (crate): author in the manifest: Alex Crichton <alex@alexcrichton.com>
+- cookie 0.18.4 (crate): author in the manifest: Sergio Benitez <sb@sergio.bz>
+- cookie 0.18.4 (crate): author in the manifest: Alex Crichton <alex@alexcrichton.com>
 - cpubits 0.1.1 (crate): author in the manifest: RustCrypto Developers
 - cpufeatures 0.2.17 (crate): author in the manifest: RustCrypto Developers
 - cpufeatures 0.3.1 (crate): author in the manifest: RustCrypto Developers
@@ -428,7 +428,7 @@ The authors that each package's manifest declares (Cargo `authors`; package.json
 - flate2 1.1.10 (crate): author in the manifest: Josh Triplett <josh@joshtriplett.org>
 - fnv 1.0.7 (crate): author in the manifest: Alex Crichton <alex@alexcrichton.com>
 - foldhash 0.2.0 (crate): author in the manifest: Orson Peters <orsonpeters@gmail.com>
-- form_urlencoded 1.2.2 (crate): author in the manifest: The rust-url developers
+- form_urlencoded 1.2.3 (crate): author in the manifest: The rust-url developers
 - fs2 0.4.3 (crate): author in the manifest: Dan Burkert <dan@danburkert.com>
 - generic-array 0.14.7 (crate): author in the manifest: Bartłomiej Kamiński <fizyk20@gmail.com>
 - generic-array 0.14.7 (crate): author in the manifest: Aaron Trent <novacrazy@gmail.com>
@@ -608,7 +608,7 @@ The authors that each package's manifest declares (Cargo `authors`; package.json
 - unicode-ident 1.0.27 (crate): author in the manifest: David Tolnay <dtolnay@gmail.com>
 - unicode-segmentation 1.13.3 (crate): author in the manifest: kwantam <kwantam@gmail.com>
 - unicode-segmentation 1.13.3 (crate): author in the manifest: Manish Goregaokar <manishsmail@gmail.com>
-- url 2.5.8 (crate): author in the manifest: The rust-url developers
+- url 2.5.9 (crate): author in the manifest: The rust-url developers
 - urlpattern 0.6.0 (crate): author in the manifest: the Deno authors
 - urlpattern 0.6.0 (crate): author in the manifest: crowlKats <crowlkats@toaxl.com>
 - utf8_iter 1.1.0 (crate): author in the manifest: Henri Sivonen <hsivonen@hsivonen.fi>
@@ -3214,7 +3214,7 @@ Shipped by:
 - serde_core 1.0.229 (crate): `LICENSE-MIT`
 - serde_derive 1.0.229 (crate): `LICENSE-MIT`
 - serde_derive_internals 0.29.1 (crate): `LICENSE-MIT`
-- serde_json 1.0.154 (crate): `LICENSE-MIT`
+- serde_json 1.0.157 (crate): `LICENSE-MIT`
 - serde_repr 0.1.21 (crate): `LICENSE-MIT`
 - servo_arc 0.4.3 (crate): `LICENSE-MIT`
 - syn 2.0.119 (crate): `LICENSE-MIT`
@@ -6060,7 +6060,7 @@ Shipped by:
 - serde_core 1.0.229 (crate): `LICENSE-APACHE`
 - serde_derive 1.0.229 (crate): `LICENSE-APACHE`
 - serde_derive_internals 0.29.1 (crate): `LICENSE-APACHE`
-- serde_json 1.0.154 (crate): `LICENSE-APACHE`
+- serde_json 1.0.157 (crate): `LICENSE-APACHE`
 - serde_repr 0.1.21 (crate): `LICENSE-APACHE`
 - syn 2.0.119 (crate): `LICENSE-APACHE`
 - syn 3.0.9 (crate): `LICENSE-APACHE`
@@ -6963,7 +6963,7 @@ Shipped by:
 - fastrand 2.5.0 (crate): `LICENSE-APACHE`
 - flate2 1.1.10 (crate): `LICENSE-APACHE`
 - fnv 1.0.7 (crate): `LICENSE-APACHE`
-- form_urlencoded 1.2.2 (crate): `LICENSE-APACHE`
+- form_urlencoded 1.2.3 (crate): `LICENSE-APACHE`
 - fs2 0.4.3 (crate): `LICENSE-APACHE`
 - glob 0.3.4 (crate): `LICENSE-APACHE`
 - hashbrown 0.12.3 (crate): `LICENSE-APACHE`
@@ -7001,7 +7001,7 @@ Shipped by:
 - tendril 0.5.1 (crate): `LICENSE-APACHE`
 - tray-icon 0.25.1 (crate): `LICENSE-APACHE`
 - unicode-segmentation 1.13.3 (crate): `LICENSE-APACHE`
-- url 2.5.8 (crate): `LICENSE-APACHE`
+- url 2.5.9 (crate): `LICENSE-APACHE`
 - uuid 1.29.0 (crate): `LICENSE-APACHE`
 - web_atoms 0.2.6 (crate): `LICENSE-APACHE`
 - weezl 0.1.12 (crate): `LICENSE-APACHE`
@@ -20394,10 +20394,107 @@ at your option.
 
 Shipped by:
 
-- cookie 0.18.2 (crate): `CHANGELOG.md`
+- cookie 0.18.4 (crate): `CHANGELOG.md`
 
 ```text
 # Version 0.18
+
+## Version 0.18.4 (Dec 11, 2026)
+
+### Changes and Fixes
+
+  * `Cookie::parse_encoded()` and `Cookie::split_parse_encoded()` no longer
+    parse a name that only has a cookie prefix after decoding.
+
+    Browsers do not decode a cookie's name and thus only enforce a cookie
+    prefix, i.e, `__Host-`, if the name has the prefix before it is decoded.
+    Previously, a name such as `%5F%5FHost-name` was decoded to `__Host-name`,
+    and the cookie was returned by `PrefixedJar::get()` as if it were
+    prefixed. Parsing such a name now fails with the new
+    `ParseError::EncodedPrefix`:
+
+      * `%5F%5FHost-name=value` now fails to parse. Previously, it was parsed
+        as a cookie named `__Host-name`.
+      * `__Host-my%20name=value` is parsed as a cookie named `__Host-my name`,
+        as before: the name has the prefix before it is decoded.
+
+    This applies to the `__Host-`, `__Secure-`, `__Http-`, and `__Host-Http-`
+    prefixes. `Cookie::parse()` and `Cookie::split_parse()`, which do not
+    decode, are unaffected. Cookies written with `Cookie::encoded()` are also
+    unaffected: a cookie prefix is never encoded.
+
+  * Only spaces and horizontal tabs are trimmed before a cookie prefix when
+    parsing.
+
+    RFC 6265 defines whitespace as spaces and horizontal tabs. As such,
+    browsers accept a cookie with a name of a non-breaking space (`\u{a0}`)
+    followed by `__Host-name` without any of the restrictions of `__Host-`.
+    Previously, all Unicode whitespace was trimmed: the cookie was parsed as a
+    cookie named `__Host-name` and returned by `PrefixedJar::get()` as if it
+    were prefixed. Now, if trimming all of the whitespace before a name
+    results in a name with a cookie prefix, only spaces and horizontal tabs
+    are trimmed. Any other whitespace is preserved as part of the name. If the
+    preserved whitespace contains a control character, parsing fails with the
+    new `ParseError::InvalidControl`, as required by RFC 6265bis:
+
+      * `" \t__Host-name=value"` is parsed as a cookie named `__Host-name`, as
+        before.
+      * `"\u{a0}__Host-name=value"` is now parsed as a cookie named
+        `\u{a0}__Host-name`. Previously, it was parsed as a cookie named
+        `__Host-name`.
+      * `"\r__Host-name=value"` now fails to parse. Previously, it was parsed
+        as a cookie named `__Host-name`.
+      * `"\u{a0}name=value"` is parsed as a cookie named `name`, as before.
+
+    Names that trimming does not give a cookie prefix, as well as values and
+    attributes, are unaffected: all Unicode whitespace surrounding them
+    continues to be trimmed.
+
+  * `Path` and `Domain` values are truncated at the first `;` or control
+    character when set.
+
+    This applies to `Cookie::set_path()`, `Cookie::set_domain()`,
+    `CookieBuilder::path()`, and `CookieBuilder::domain()`. Neither attribute
+    can contain these characters, and no encoding applies to them. As such, a
+    value containing a `;` previously injected cookie attributes when written,
+    including with `Cookie::encoded()`:
+
+      * `cookie.set_path("/app; Domain=evil.example")` now sets a `Path` of
+        `/app`, written as `Path=/app`. Previously, it set a `Path` of
+        `/app; Domain=evil.example`, written as
+        `Path=/app; Domain=evil.example`.
+      * `cookie.set_path("/app")` sets a `Path` of `/app`, as before.
+
+    A parsed `Path` or `Domain` is not truncated: it is left as it was parsed.
+
+  * An empty `Max-Age` is now ignored when parsing.
+
+    Previously, `Max-Age=` was parsed as the maximum `Max-Age` and `Max-Age=-`
+    as a `Max-Age` of `0`. As required by RFC 6265bis, the attribute is now
+    ignored in both cases, as if it were not present. Any other `Max-Age` is
+    parsed as before. In particular, a negative `Max-Age`, i.e, `Max-Age=-1`,
+    continues to be parsed as a `Max-Age` of `0`.
+
+  * The docs for `SignedJar::add_original()` and `PrivateJar::add_original()`
+    were corrected.
+
+    The docs stated that the methods are intended to add cookies received from
+    a client. They are not: the methods sign and encrypt the cookie they are
+    given, respectively, so a cookie added in this manner is retrievable from
+    the jar regardless of where it came from. To add cookies received from a
+    client, use `CookieJar::add_original()`. The methods themselves are
+    unchanged.
+
+    The docs now also note that a signed cookie's value is not bound to the
+    cookie's name, that a private cookie's value is, and that neither jar
+    authenticates a cookie's attributes.
+
+## Version 0.18.3 (Nov 23, 2026)
+
+### Changes and Fixes
+
+  * Private cookies are now encrypted with nonces generated by the operating
+    system.
 
 ## Version 0.18.2 (Aug 8, 2026)
 
@@ -20688,7 +20785,7 @@ See the entry above for 0.18.0.
 
 Shipped by:
 
-- cookie 0.18.2 (crate): `LICENSE-APACHE`
+- cookie 0.18.4 (crate): `LICENSE-APACHE`
 
 ```text
                               Apache License
@@ -20899,7 +20996,7 @@ limitations under the License.
 
 Shipped by:
 
-- cookie 0.18.2 (crate): `LICENSE-MIT`
+- cookie 0.18.4 (crate): `LICENSE-MIT`
 
 ```text
 Copyright (c) 2017 Sergio Benitez
@@ -20934,7 +21031,7 @@ DEALINGS IN THE SOFTWARE.
 
 Shipped by:
 
-- cookie 0.18.2 (crate): `README.md`
+- cookie 0.18.4 (crate): `README.md`
 
 ````text
 # Cookie
@@ -38892,7 +38989,7 @@ performance.
 
 Shipped by:
 
-- form_urlencoded 1.2.2 (crate): `LICENSE-MIT`
+- form_urlencoded 1.2.3 (crate): `LICENSE-MIT`
 
 ```text
 Copyright (c) 2013-2016 The rust-url developers
@@ -46176,7 +46273,7 @@ Shipped by:
 
 - idna 1.1.0 (crate): `LICENSE-MIT`
 - percent-encoding 2.3.2 (crate): `LICENSE-MIT`
-- url 2.5.8 (crate): `LICENSE-MIT`
+- url 2.5.9 (crate): `LICENSE-MIT`
 
 ```text
 Copyright (c) 2013-2025 The rust-url developers
@@ -71392,7 +71489,7 @@ as shown in the following build timings.
 
 Shipped by:
 
-- serde_json 1.0.154 (crate): `CONTRIBUTING.md`
+- serde_json 1.0.157 (crate): `CONTRIBUTING.md`
 
 ````text
 # Contributing to Serde
@@ -71447,7 +71544,7 @@ instead of the Rust moderation team.
 
 Shipped by:
 
-- serde_json 1.0.154 (crate): `README.md`
+- serde_json 1.0.157 (crate): `README.md`
 
 ````text
 # Serde JSON &emsp; [![Build Status]][actions] [![Latest Version]][crates.io]
@@ -99540,7 +99637,7 @@ Yanked due to accidental breakage and MSRV mistag.
 
 Shipped by:
 
-- url 2.5.8 (crate): `README.md`
+- url 2.5.9 (crate): `README.md`
 
 ```text
 rust-url

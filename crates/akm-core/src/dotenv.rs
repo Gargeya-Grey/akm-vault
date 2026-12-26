@@ -25,56 +25,91 @@ fn work(steps: usize) {
     let _ = steps;
 }
 
+/// How `line` writes a value. The rule was measured with seven readers that developers use
+/// (docs/design/unit3.md, D1, "What AKM writes").
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Bare,
+    /// Literal, with real line breaks. Every reader takes this form as it stands.
+    Single,
+    /// Only for what single quotes cannot hold: a single quote, a CR, or a backslash at the end,
+    /// where python-dotenv would read the closing quote as a part of the value.
+    Double,
+}
+
+fn form(value: &str) -> Form {
+    let bare = |ch: char| {
+        ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '/' | ':' | '@' | '+')
+    };
+    if !value.is_empty() && value.chars().all(bare) {
+        Form::Bare
+    } else if value.contains(['\'', '\r']) || value.ends_with('\\') {
+        Form::Double
+    } else {
+        Form::Single
+    }
+}
+
+/// The names of the entries whose value common readers do not read alike (EU-02). Some of them
+/// replace a `$NAME`, turn two backslashes into one, or do not undo the escapes that double
+/// quotes need. No way to write such a value suits them all, so the person must hear of it.
+pub fn read_differently(entries: &[(String, String)]) -> Vec<String> {
+    let differs = |value: &str| {
+        let form = form(value);
+        form != Form::Bare
+            && (value.contains(['$', '\r'])
+                || value.contains("\\\\")
+                || form == Form::Double && value.contains(['"', '\\', '`']))
+    };
+    entries
+        .iter()
+        .filter(|(_, value)| differs(value))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
 /// Render one `NAME=value` line, quoting only when the value needs it.
 ///
-/// Single-quoted values are literal. Double-quoted values support the escapes
-/// this module writes, so `parse` round-trips whatever `line` produces.
+/// Single-quoted values are literal. Double-quoted values escape a backslash, a double quote
+/// and a CR, and keep every other character, so `parse` round-trips whatever `line` produces.
 ///
 /// The line is written into one buffer of its exact length, so the value is never copied
 /// into a buffer that is freed without clearing: no intermediate string, and no old buffer of
 /// a string that grew (FV-10). The caller clears the line that it gets.
 pub fn line(name: &str, value: &str) -> String {
-    let safe = !value.is_empty()
-        && value.chars().all(|ch| {
-            ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '/' | ':' | '@' | '+')
-        });
-    let double = !safe && value.contains(['\'', '"', '\\', '\n', '\r']);
+    let form = form(value);
     let escape = |ch: char| match ch {
         '\\' => Some("\\\\"),
         '"' => Some("\\\""),
-        '\n' => Some("\\n"),
         '\r' => Some("\\r"),
-        '\t' => Some("\\t"),
         _ => None,
     };
-    let value_length: usize = if double {
-        value
-            .chars()
-            .map(|ch| escape(ch).map_or(ch.len_utf8(), str::len))
-            .sum()
-    } else {
-        value.len()
+    let (quote, value_length) = match form {
+        Form::Bare => ("", value.len()),
+        Form::Single => ("'", value.len()),
+        Form::Double => (
+            "\"",
+            value
+                .chars()
+                .map(|ch| escape(ch).map_or(ch.len_utf8(), str::len))
+                .sum(),
+        ),
     };
-    let quotes = if safe { 0 } else { 2 };
-    let mut out = String::with_capacity(name.len() + 1 + quotes + value_length);
+    let mut out = String::with_capacity(name.len() + 1 + 2 * quote.len() + value_length);
     out.push_str(name);
     out.push('=');
-    if safe {
-        out.push_str(value);
-    } else if double {
-        out.push('"');
+    out.push_str(quote);
+    if form == Form::Double {
         for ch in value.chars() {
             match escape(ch) {
                 Some(text) => out.push_str(text),
                 None => out.push(ch),
             }
         }
-        out.push('"');
     } else {
-        out.push('\'');
         out.push_str(value);
-        out.push('\'');
     }
+    out.push_str(quote);
     out
 }
 
@@ -111,6 +146,78 @@ pub fn document(entries: &[(String, String)]) -> Zeroizing<String> {
 /// far, and the value being read, are cleared on every way out, also an error (FW-09). The
 /// caller clears the text that it passes and the entries that it gets.
 pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
+    read(input, is_valid_env_var).map(|read| read.entries)
+}
+
+/// What a `.env` file holds that an export does not write, so a save over the file removes it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lost {
+    /// The variables with a value, in the order of the file.
+    pub names: Vec<String>,
+    /// The comments and the variables without a value.
+    pub others: usize,
+}
+
+/// Compares the file that a save replaces with the names that the save writes (EU-03).
+/// `None`: the text does not follow the AKM profile, or other readers do not end each value where
+/// AKM does, so nothing here can say what it holds.
+///
+/// It takes the names that other programs use too (`port`, `app.name`), which an import refuses.
+/// A name comes from a text that parses as a whole, because in a broken one the rest of a secret
+/// over several lines can look like a name. The end of such a secret (`abcd==`) parses as a name
+/// with no value, so a name without a value is counted and never given.
+pub fn lost(old: &str, written: &[String]) -> Option<Lost> {
+    let named = |name: &str| {
+        name.len() <= 256
+            && name.starts_with(|ch: char| ch.is_ascii_alphabetic() || ch == '_')
+            && name
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+    };
+    let read = read(old, named).ok()?;
+    let mut lost = Lost {
+        names: Vec::new(),
+        others: read.comments,
+    };
+    for (name, value) in &*Zeroizing::new(read.entries) {
+        if written.contains(name) {
+            continue;
+        }
+        if value.trim_matches('=').is_empty() {
+            lost.others += 1;
+        } else {
+            lost.names.push(name.clone());
+        }
+    }
+    (read.same_ends || lost.names.is_empty()).then_some(lost)
+}
+
+struct Read {
+    entries: Vec<(String, String)>,
+    comments: usize,
+    /// Every value ends at the same place for the other readers too (`ends_differ`).
+    same_ends: bool,
+}
+
+/// Whether another reader can take more lines into a value than AKM does. Then a line that AKM
+/// reads as `NAME=value` can be a part of a secret. `raw` is the value as the file holds it, with
+/// its quotes: some readers take backticks as quotes, some take a backslash before a quote as an
+/// escape in every kind of quote, a shell also joins a line that ends in a backslash, and Node
+/// takes the next line for a value of blanks only.
+fn ends_differ(raw: &str, quote: Option<char>) -> bool {
+    match quote {
+        Some('\'') => raw.contains("\\'"),
+        Some(_) => raw.contains("\\\"") || raw.contains('`'),
+        None => {
+            raw.contains(['\'', '"', '`'])
+                || raw.ends_with('\\')
+                || !raw.is_empty() && raw.trim_matches([' ', '\t']).is_empty()
+        }
+    }
+}
+
+/// `parse` for the names that `valid` takes, with what `lost` needs to know about the text.
+fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<Read> {
     if input.len() > MAX_BYTES {
         return Err(Error::Invalid(format!(
             "the file is larger than {} KiB ({} bytes)",
@@ -128,6 +235,8 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
 
     let mut out: Zeroizing<Vec<(String, String)>> = Zeroizing::new(Vec::new());
     let mut names: HashSet<&str> = HashSet::new();
+    let mut comments = 0;
+    let mut same_ends = true;
     let mut position = 0;
     // The number of the line that starts at `position`. It is counted as the parse goes, so
     // the work stays linear in the size of the document (CORE-R2-06).
@@ -144,6 +253,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
         let trimmed = line.trim_start_matches([' ', '\t']);
         if trimmed.is_empty() || trimmed.starts_with('#') {
             reject_lone_cr(line, first)?;
+            comments += usize::from(!trimmed.is_empty());
             position = next;
             line_number += 1;
             continue;
@@ -153,7 +263,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
             .split_once('=')
             .ok_or_else(|| at_line(first, "expected NAME=value".into()))?;
         let name = strip_export(head).trim_end_matches([' ', '\t']);
-        if !is_valid_env_var(name) {
+        if !valid(name) {
             return Err(at_line(first, invalid_name(name)));
         }
         work(1);
@@ -188,6 +298,10 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
                     ));
                 }
                 reject_lone_cr(tail, close_line)?;
+                comments += usize::from(!trimmed_tail.is_empty());
+                // A shell reads on when the `#` follows the closing quote directly.
+                same_ends &=
+                    !ends_differ(&input[value_start..close], Some(quote)) && !tail.starts_with('#');
                 check_statement_lines(input, position, tail_end, first)?;
                 (value, (tail_end + 1).min(input.len()), close_line + 1)
             }
@@ -200,6 +314,8 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
                         ch == '#' && index > 0 && matches!(bytes[index - 1], b' ' | b'\t')
                     })
                     .map_or(after_equals.len(), |(index, _)| index);
+                comments += usize::from(comment < after_equals.len());
+                same_ends &= !ends_differ(&after_equals[..comment], None);
                 (
                     Zeroizing::new(
                         after_equals[..comment]
@@ -217,7 +333,11 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
         line_number = next_line;
     }
 
-    Ok(std::mem::take(&mut *out))
+    Ok(Read {
+        entries: std::mem::take(&mut *out),
+        comments,
+        same_ends,
+    })
 }
 
 fn at_line(line: usize, message: String) -> Error {

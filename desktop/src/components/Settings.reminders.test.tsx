@@ -15,7 +15,7 @@ vi.mock("../api", () => ({
   errorText: (error: unknown) => (error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : String(error)),
 }));
 
-const status = { sessionId: crypto.randomUUID(), path: "C:/test/vault.kdbx", exists: true, unlocked: true, keyCount: 0, vaultName: "Test", needsUpgrade: false };
+const status = { sessionId: crypto.randomUUID(), path: "C:/test/vault.kdbx", exists: true, remembered: true, unlocked: true, keyCount: 0, vaultName: "Test", needsUpgrade: false };
 
 beforeEach(() => {
   vi.clearAllMocks();

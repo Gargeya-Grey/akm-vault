@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock("../api", () => ({ api: {}, errorText: String }));
 afterEach(cleanup);
 
-const status = (exists: boolean) => ({ sessionId: null, path: "C:/fake/vault.kdbx", exists, unlocked: false, keyCount: 0, vaultName: null, needsUpgrade: false });
+const status = (exists: boolean) => ({ sessionId: null, path: "C:/fake/vault.kdbx", exists, remembered: false, unlocked: false, keyCount: 0, vaultName: null, needsUpgrade: false });
 const promise = () => screen.getByRole("complementary", { name: "About the vault" }).querySelector(".lock-promises li")!.textContent!;
 const CIPHERS = /KDBX 4\.1 with AES-256|Argon2id/;
 
@@ -22,7 +22,7 @@ for (const [how, exists, flip] of [
 ] as const) {
   const opening = exists !== flip;
   test(`for ${how} the screen ${opening ? "keeps the vault's own settings and names no cipher" : "names the format and the ciphers of the new vault"}`, () => {
-    render(<Unlock status={status(exists)} onUnlocked={() => {}} />);
+    render(<Unlock status={status(exists)} onRetry={async () => null} onUnlocked={() => {}} />);
     if (flip) fireEvent.click(screen.getByRole("button", { name: exists ? "Create a new vault instead" : "I already have a vault" }));
     expect(screen.getByRole("button", { name: opening ? "Unlock vault" : "Create vault" })).toBeTruthy();
     const text = promise();

@@ -2,7 +2,7 @@ import { invoke as nativeInvoke } from "@tauri-apps/api/core";
 import { errorText } from "./errors";
 import { beginOutcome, changeData, completedWhileLocked, reportCompletion, sessionGeneration, settleOutcome } from "./sessionBoundary";
 import { acknowledgeNotices, receiveWarnings } from "./operationNotices";
-import { acceptNativeStatus, invalidateNativeView, nativeNoticeStamp, nativeOwner } from "./nativeSession";
+import { acceptNativeStatus, confirmNativeLock, invalidateNativeView, nativeNoticeStamp, nativeOwner } from "./nativeSession";
 import { plaintextScope } from "./plaintext";
 import { seal, stampFor } from "./sealed";
 import { NATIVE_ERROR_KINDS, type AuditReport, type BackupInfo, type HistoryVersion, type KeyView, type NativeError, type NativeErrorKind, type RecycledKey, type Status, type TransportFailure, type WarningReport, type Dispatched } from "./types";
@@ -40,7 +40,7 @@ export const PLAINTEXT_COMMANDS: Readonly<Record<string, (args: Record<string, u
 // the current one, so a request that arrives late cannot act on a vault that opened after it. The
 // commands that start a session, probe which one is current, or concern the whole application do
 // not name one.
-const sessionScoped = new Set(["vault_activity", "vault_upgrade", "vault_reload", "keys_list", "key_reveal", "key_copy", "key_add", "key_update", "key_remove", "key_rotate", "recycled_list", "key_restore", "key_purge", "audit_read", "audit_recover", "env_export", "env_copy", "env_save", "env_launch_terminal", "key_history", "backup_info"]);
+const sessionScoped = new Set(["vault_activity", "vault_file_changed", "vault_upgrade", "vault_reload", "keys_list", "key_reveal", "key_copy", "key_add", "key_update", "key_remove", "key_rotate", "recycled_list", "key_restore", "key_purge", "audit_read", "audit_recover", "env_export", "env_copy", "env_save", "env_launch_terminal", "key_history", "backup_info"]);
 
 function withSession(command: string, args?: Record<string, unknown>) {
   return sessionScoped.has(command) ? { ...args, sessionId: nativeOwner() ?? "" } : args;
@@ -99,6 +99,7 @@ async function call<T>(command: string, args: Record<string, unknown> | undefine
     if (outcome !== undefined) settleOutcome(outcome, obsolete ? "unconfirmed" : settled, settled === "lost" ? "transport" : "reply");
     return obsolete ? cancelled() : error;
   };
+  const owner = nativeOwner();
   let result: T;
   try {
     result = await nativeInvoke<T>(command, withSession(command, args));
@@ -108,7 +109,12 @@ async function call<T>(command: string, args: Record<string, unknown> | undefine
     // record in place: it may be the only truth about the request.
     if (operation !== undefined && error.kind !== "transport") acknowledgeRecord(operation);
     if (error.kind === "completedWhileLocked") throw committedWhileLocked();
-    throw failed(error, error.kind === "transport" ? "lost" : "reportedError");
+    const failure = failed(error, error.kind === "transport" ? "lost" : "reportedError");
+    // "locked" says that the session this request named is over. The refusal can come before the
+    // lock event, so it counts as one: no form keeps a typed secret after it (EU-05).
+    const scoped = sessionScoped.has(command) || command === "env_import";
+    if (scoped && error.kind === "locked" && generation === sessionGeneration()) confirmNativeLock(owner);
+    throw failure;
   }
   const declined = declinable.has(command) && result === null;
   if (declined && outcome !== undefined) settleOutcome(outcome, "cancelled");
@@ -147,6 +153,8 @@ async function dismissNatively(ids: string[]) {
 /** The reads of native state. Only the files that may import this module call them. */
 export const reads = {
   status: () => invoke<Status>("vault_status"),
+  // Apart from the status: a slow drive must not look like a session that stopped answering.
+  fileChanged: () => invoke<boolean>("vault_file_changed"),
   warnings: async () => {
     const report = await nativeInvoke<WarningReport>("vault_warnings");
     // This channel contains app warnings and fixed, origin-owned receipts, never protected vault results.

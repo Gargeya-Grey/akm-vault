@@ -12,7 +12,7 @@
 # (a leading byte order mark, then "A=1" and "B=2"), malformed_lone_cr.dotenv ("A=1", a lone CR,
 # "B=2") and expected.json (the expected results; one key holds a byte order mark).
 08b10b1c05d5de29a8e407e323abb7079428eb1fd8c70f48bc950c62844e524a  crates/akm-core/tests/fixtures/dotenv/bom.dotenv
-06a191ee1d5d9ef13178535bb29f0984bac5eb584f1522c347f26d76ef03a234  crates/akm-core/tests/fixtures/dotenv/expected.json
+4c4fbd62603dcc193ca81ee7f9aca52e68fcc5c03bf1509844538b5ff1af4299  crates/akm-core/tests/fixtures/dotenv/expected.json
 90132c766257176e0c00ac19810693031aa8d9737c9c5a5311e1e412c6ec4b6b  crates/akm-core/tests/fixtures/dotenv/malformed_lone_cr.dotenv
 701a18f97c977159d5471c3862204dca23dda962780cac3ca4c60e651e6c398a  crates/akm-core/tests/fixtures/dotenv/malformed_nul.dotenv
 55cbb657659ef97077147c67bb7ba14b0efcc6812a74a0a8b72b506086f0537c  crates/akm-core/tests/fixtures/kdbx3.kdbx

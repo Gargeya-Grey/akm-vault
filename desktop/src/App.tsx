@@ -12,7 +12,7 @@ import { Unlock } from "./components/Unlock";
 import { UseKeys } from "./components/UseKeys";
 import { useTheme } from "./theme";
 import type { OperationNotice, Status, View, WarningReport } from "./types";
-import { acknowledgeCompletions, COMPLETION_EVENT, COMPLETION_MESSAGE, invalidateSession, retainedCompletions, sessionGeneration, SESSION_LOSS_EVENT, WARNING_EVENT } from "./sessionBoundary";
+import { acknowledgeCompletions, COMPLETION_EVENT, COMPLETION_MESSAGE, dataGeneration, invalidateSession, retainedCompletions, sessionGeneration, SESSION_LOSS_EVENT, WARNING_EVENT } from "./sessionBoundary";
 import type { OperationOutcome } from "./sessionBoundary";
 import { retainedApplicationWarnings, retainedOperationNotices } from "./operationNotices";
 import { NATIVE_CALL_DEADLINE_MS, REGISTRATION_DEADLINE_MS, STATUS_HEALTH_LIMIT_MS, withDeadline } from "./deadline";
@@ -84,6 +84,7 @@ export function App() {
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [watch, setWatch] = useState<"registering" | "ready" | "failed">("registering");
   const [lockUnconfirmed, setLockUnconfirmed] = useState(false);
+  const [changedOnDisk, setChangedOnDisk] = useState(false);
   const [summaryDismissedFor, setSummaryDismissedFor] = useState<string | null>(null);
   const watchReady = useRef(false);
   const lastAccepted = useRef(0);
@@ -209,8 +210,9 @@ export function App() {
     finally { setWarningDismissBusy(false); }
   }
 
-  const loadStatus = useCallback(async () => {
-    if (!watchReady.current || nativeOpening()) return;
+  /** The status that the page now shows, or null when none was accepted. */
+  const loadStatus = useCallback(async (): Promise<Status | null> => {
+    if (!watchReady.current || nativeOpening()) return null;
     setBootInterrupted(false);
     const currentRequest = ++request.current;
     const currentEpoch = epoch.current;
@@ -219,12 +221,15 @@ export function App() {
     try {
       const next = await reads.status();
       if (currentEpoch === epoch.current && currentTransition === transition.current && next.unlocked) lastAccepted.current = Date.now();
-      if (!current()) return;
-      if (!next.unlocked) showLocked();
+      if (!current()) return null;
+      // The lock screen asked for this status, so it keeps its form (EU-09).
+      if (!next.unlocked) showLocked(true);
       setStatus(next);
       setError(null);
+      return next;
     } catch (cause) {
       if (current()) setError(errorText(cause));
+      return null;
     }
   }, [showLocked]);
 
@@ -255,6 +260,32 @@ export function App() {
       window.removeEventListener("wheel", activity);
     };
   }, [status?.unlocked, loadStatus, lock]);
+
+  // Another program (KeePassXC, a sync client) can change the vault file while AKM shows what it
+  // read before (EU-04). One question at a time, so a slow drive never gets a queue of them. An
+  // answer from before a change of the data, such as a reload, says nothing about the vault now.
+  useEffect(() => {
+    if (!status?.unlocked) return;
+    let ended = false;
+    let asking = false;
+    const ask = async () => {
+      if (asking) return;
+      asking = true;
+      const asked = dataGeneration();
+      try {
+        const changed = await reads.fileChanged();
+        if (!ended && asked === dataGeneration()) setChangedOnDisk(changed);
+      } catch { /* The next question answers. A save still refuses to overwrite the other change. */ }
+      finally { asking = false; }
+    };
+    void ask();
+    const poll = window.setInterval(() => { void ask(); }, 3000);
+    return () => {
+      ended = true;
+      window.clearInterval(poll);
+      setChangedOnDisk(false);
+    };
+  }, [status?.unlocked]);
 
   // Every view discards its protected state when the document hides. Native learns of it here,
   // once, for all of them: it does not depend on a native minimize event. The call names the
@@ -314,6 +345,7 @@ export function App() {
       if (!current()) return;
       request.current += 1;
       setStatus(next);
+      setChangedOnDisk(false);
       setRevision((current) => current + 1);
       setError(null);
     } catch (cause) {
@@ -364,6 +396,12 @@ export function App() {
       </section>}
 
       {status && error && <div className="session-notices"><Notice tone="error">{error}</Notice></div>}
+      {unlocked && changedOnDisk && (
+        <section className="session-notices" aria-label="Vault changed on disk">
+          <Notice>The vault file changed on disk after AKM read it. AKM still shows and copies the keys as they were before that change.</Notice>
+          <button type="button" className="btn-secondary" onClick={() => void reload()}>Reload now</button>
+        </section>
+      )}
       {operationNotices.length > 0 && (
         <section className="session-notices" aria-label="Saved-operation notices">
           {operationNotices.map((notice) => <Notice key={notice.id}>{OPERATION_MESSAGES[notice.kind]}</Notice>)}
@@ -411,6 +449,7 @@ export function App() {
         <Unlock
           key={sessionEpoch}
           status={status}
+          onRetry={loadStatus}
           onUnlocked={(next) => {
             if (renderedEpoch !== epoch.current) return;
             request.current += 1;

@@ -35,7 +35,7 @@ function key(overrides: Partial<KeyView> = {}): KeyView {
   };
 }
 
-const status = { sessionId: "fake-session", path: "C:/fake/vault.kdbx", exists: true, unlocked: true, keyCount: 0, vaultName: "Fake", needsUpgrade: false };
+const status = { sessionId: "fake-session", path: "C:/fake/vault.kdbx", exists: true, remembered: true, unlocked: true, keyCount: 0, vaultName: "Fake", needsUpgrade: false };
 const journal = { path: "C:/fake/journal/j-0.jsonl", entries: [], state: "empty", damage: null, identity: "confirmed", notices: [], brokenAt: null, problemLine: null, totalEntries: 0 };
 
 /** Each call of a mocked read returns a new held reply, in call order. */

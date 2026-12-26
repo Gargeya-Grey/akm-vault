@@ -3,7 +3,7 @@ import { invoke, rawInvoke } from "./native";
 import { adoptReservation, beginNativeOpen, confirmNativeLock, endNativeOpen, invalidateNativeView, nativeCancellation, nativeOwner, releaseNativeOwner } from "./nativeSession";
 import { sessionGeneration } from "./sessionBoundary";
 import { acknowledgeNotices } from "./operationNotices";
-import type { Dispatched, ImportReport, JournalRecovery, KeyDraft, KeyView, RotationReceipt, Sealed, Status } from "./types";
+import type { Dispatched, ImportReport, JournalRecovery, KeyDraft, KeyView, RotationReceipt, SavedExport, Sealed, Status } from "./types";
 
 export { errorKind, errorText } from "./errors";
 
@@ -105,7 +105,7 @@ export const api = {
   saveEnv: (
     project: string | null,
     environment: string | null,
-  ) => invoke<string | null>("env_save", { project, environment, all: false }),
+  ) => invoke<SavedExport | null>("env_save", { project, environment, all: false }),
   // The page names a scope. Native code asks for the folder, shows the names, and starts the system command
   // prompt. The reply is the number of keys the terminal holds, or null when the user cancelled there.
   // Native keeps a record under `operationId` until the page acknowledges it, so a lost reply still has an outcome.

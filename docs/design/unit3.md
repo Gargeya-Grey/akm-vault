@@ -59,9 +59,21 @@ Where AKM differs from python-dotenv 1.2.2 on purpose (each is a fixture with a 
 | a leading BOM | kept in the first name | dropped | Windows editors write one |
 | NUL | accepted | error | no process can receive it |
 
+**What AKM writes** (changed 2026-12-26, EU-02). The first writer was compared with python-dotenv only, and it put every value with a double quote or a backslash in double quotes with escapes. Node, the dotenv package, dotenv-expand and Next.js do not undo those escapes, so a JSON key arrived broken, and `source .env` ran a `$(command)` inside such a value. The rule now, measured on 54 values with dotenv 18.0.10, dotenv-expand 1000.0.0, @next/env 16.5.3, `node --env-file` (24.19.0), python-dotenv 1.2.2 (with and without interpolation) and `source` in Bash 5.3:
+
+| The value | Written as |
+|---|---|
+| Only `A-Z a-z 0-9 - _ . / : @ +` | bare |
+| Anything else, except the row below | in single quotes, literal, with real line breaks |
+| Holds a single quote or a CR, or ends in a backslash | in double quotes. Only `\`, `"` and CR are escaped; a tab and a line feed stay literal |
+
+No way to write some values suits every reader. AKM names those variables when it saves a file (the desktop app) or exports (the CLI, on the error stream), never the value: a value with `$`, a CR or two backslashes in a row, and a value in double quotes that holds `"`, `\` or a backtick. On the 54 values this named every value that a reader misread, and one that all read alike (a `$` at the very end). `akm run` and the terminal give a program the exact value in every case.
+
+Limits that stay: a value that holds a single quote and also `$(...)` or a backtick still runs in a shell that sources the file; python-dotenv can lose the variable after a value that ends in a backslash. AKM names the variable in both cases.
+
 The protections that existed before are kept: a duplicate name, an empty secret, the project and environment scope of an import, and the reserved names (D3). Import keeps its all-or-nothing rule: any error leaves the vault unchanged.
 
-Test: `akm-core/tests/dotenv_profile.rs` (8 tests) over 34 fixture files; the writer table is read back by python-dotenv; a test fails when a "differs" note is missing or stale.
+Test: `akm-core/tests/dotenv_profile.rs` over 34 fixture files; `generate.py` reads the writer table back with python-dotenv, the Node parser of `--env-file` and Bash; a test fails when a "differs" note is missing or stale.
 
 ### D2. Size limits (3-SA-02)
 

@@ -52,10 +52,10 @@ fn every_fixture_parses_as_the_profile_says() {
 }
 
 #[test]
-fn the_lines_that_the_writer_makes_are_the_lines_the_reference_reader_read_back() {
+fn the_lines_that_the_writer_makes_are_the_lines_that_other_readers_read_back() {
     let document = expected();
     let writer = document["writer"].as_array().unwrap();
-    assert!(writer.len() >= 12);
+    assert!(writer.len() >= 28);
     for item in writer {
         let value = item["value"].as_str().unwrap();
         let line = item["line"].as_str().unwrap();
@@ -65,7 +65,77 @@ fn the_lines_that_the_writer_makes_are_the_lines_the_reference_reader_read_back(
             vec![("A".to_string(), value.to_string())],
             "{line:?}"
         );
+        // EU-02: a value that any of the readers misreads is named, so the person can check it.
+        let named = !dotenv::read_differently(&[("A".into(), value.into())]).is_empty();
+        assert_eq!(named, item["named"].as_bool().unwrap(), "{line:?}");
+        let misread = item["misread_by"].as_array().unwrap();
+        assert!(named || misread.is_empty(), "{line:?}: {misread:?}");
     }
+}
+
+/// EU-03: what a save over this file removes. A value is never in the answer.
+#[test]
+fn the_lines_that_a_save_over_a_file_removes_are_named_or_counted() {
+    let lost = |text: &str| {
+        dotenv::lost(text, &["KEPT".into(), "MADE_BY_AKM".into()])
+            .map(|lost| (lost.names.join(" "), lost.others))
+    };
+    let of = |names: &str, others: usize| Some((names.to_string(), others));
+
+    assert_eq!(
+        lost("\u{feff}# fake\r\nPORT=3000\r\nexport app.name-x = 'fake' # note\r\n\r\nKEPT=fake-old\r\nEMPTY=\r\n"),
+        of("PORT app.name-x", 3)
+    );
+    // The name is compared exactly: many readers tell `kept` from `KEPT`.
+    assert_eq!(lost("kept=fake"), of("kept", 0));
+    assert_eq!(lost("KEPT=fake # note"), of("", 1));
+    assert_eq!(lost(""), of("", 0));
+
+    // What AKM wrote for the same names has nothing to lose, whatever the values hold.
+    let made = dotenv::document(&[
+        ("KEPT".into(), "it's \"x\"\nfakeTail==\n# no comment".into()),
+        ("MADE_BY_AKM".into(), "fake\\".into()),
+    ]);
+    assert_eq!(lost(&made), of("", 0));
+
+    // The rest of a secret over several lines never comes back as a name.
+    assert_eq!(
+        lost("KEPT='fake \"x\"\nfakeTail=='\n# it's `fake`\nPORT=1"),
+        of("PORT", 1)
+    );
+    assert_eq!(lost("KEPT=fake-part\nfakeTail=="), of("", 1));
+    assert_eq!(lost("KEPT=fake-part\nfakeTail="), of("", 1));
+    for unreadable in [
+        "KEPT=-----BEGIN FAKE-----\nfakeMiddle+/x\nfakeTail==",
+        "KEPT=`fake\nPORT=1\n`",
+        "KEPT='fake\nPORT=1",
+        "KEPT=fake\rPORT=1",
+        "PORT=1\nPORT=2",
+        "two words",
+        // Other readers do not end these values where AKM does, so FRAGMENT can be a part of one.
+        "KEPT=`fake first line\nFRAGMENT=hidden`",
+        "KEPT='it\\'s fake\nFRAGMENT=hidden'",
+        "KEPT='fake\\'\nFRAGMENT=hidden'",
+        "KEPT=\"fake\\\\\"\nFRAGMENT=hidden\"",
+        "KEPT=\"it's \\\"x\\\"\nfakeTail==\"\nFRAGMENT=1",
+        "KEPT=fake\\\nFRAGMENT=hidden",
+        "KEPT=it's\nFRAGMENT=hidden'",
+        "KEPT= \nFRAGMENT=hidden",
+        "KEPT='fake'#\\\nFRAGMENT=hidden",
+    ] {
+        assert_eq!(lost(unreadable), None, "{unreadable:?}");
+    }
+}
+
+#[test]
+fn the_names_that_readers_read_differently_keep_their_order_and_hold_no_value() {
+    let entries = [
+        ("FAKE_B", "fake$value"),
+        ("FAKE_PLAIN", "fake-value"),
+        ("FAKE_A", "fake\\\\value"),
+    ]
+    .map(|(name, value)| (name.to_string(), value.to_string()));
+    assert_eq!(dotenv::read_differently(&entries), ["FAKE_B", "FAKE_A"]);
 }
 
 #[test]

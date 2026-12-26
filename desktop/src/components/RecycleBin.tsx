@@ -26,7 +26,7 @@ export function RecycleBin({ readOnly = false }: { readOnly?: boolean }) {
   // An identity, never a copy: the confirmation draws the entry as the newest read gives it.
   const [purgingId, setPurgingId] = useState<string | null>(null);
   const purging = items?.find((entry) => entry.key.id === purgingId) ?? null;
-  const [purgeError, setPurgeError] = useState<string | null>(null);
+  const [purgeError, setPurgeError] = useState<unknown>(null);
   const factsId = useId();
   const now = useNow(items?.map((entry) => entry.key) ?? NO_KEYS);
   // The bin's IDs join the IDs that the page knows, so no live key's short ID is the start of one.
@@ -60,7 +60,7 @@ export function RecycleBin({ readOnly = false }: { readOnly?: boolean }) {
       setFlash(`Deleted ${name} for good.`);
       setPurgingId(null);
     } catch (cause) {
-      setPurgeError(errorText(cause));
+      setPurgeError(cause);
       read.reload();
     } finally {
       setBusyId(null);
@@ -171,6 +171,8 @@ export function RecycleBin({ readOnly = false }: { readOnly?: boolean }) {
           title="Delete this key for good?"
           confirmLabel="Delete for good"
           busy={busyId !== null}
+          error={purgeError}
+          onReloaded={read.reload}
           onConfirm={() => void purge()}
           onCancel={() => setPurgingId(null)}
         >
@@ -181,7 +183,6 @@ export function RecycleBin({ readOnly = false }: { readOnly?: boolean }) {
             older copy may bring the key back.
           </p>
           <FactList facts={binFactList(binRowFacts(purging, now))} />
-          {purgeError && <Notice tone="error">{purgeError}</Notice>}
         </ConfirmDialog>
       )}
     </main>

@@ -48,7 +48,8 @@ In the desktop app:
 - Create a vault, unlock it, and search and inspect keys.
 - Add a key, reveal it for 30 seconds, or copy it.
 - Import a `.env` file after you review the names. The review does not show secret values.
-- Save one project's keys to a `.env` file you choose in a Windows dialog.
+- Save one project's keys to a `.env` file you choose in a Windows dialog. When that
+  file holds other lines, AKM names what the save would delete and asks first.
 - Open a command prompt with one project's keys. No file is written.
 - See expiry and rotation reminders inside AKM, and an activity list for this computer.
 
@@ -114,7 +115,9 @@ Dropbox or Syncthing folder.
   replacing the original. This catches integration/writer failures; using the
   same library for that check is not independent cryptographic validation.
 - Fingerprints are checked before writing and again just before replacement.
-  A stale snapshot must be reloaded, not silently merged.
+  A stale snapshot must be reloaded, not silently merged. While the desktop app is
+  unlocked it compares the file every 3 seconds, and it shows a notice with a Reload
+  button when another program changed it.
 - Each save keeps the previous version beside the vault, as a dated encrypted
   backup and as a `.bak` convenience copy. A list inside the vault names the
   dated backups that AKM wrote. AKM keeps the newest five of them, and deletes an

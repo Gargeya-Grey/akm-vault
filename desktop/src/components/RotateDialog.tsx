@@ -1,25 +1,27 @@
-import { useEffect, useId, useState } from "react";
-import { api, errorText } from "../api";
+import { useId, useState } from "react";
+import { api } from "../api";
 import { useKeyRowFacts } from "../rowFacts";
 import type { KeyView, RotationReceipt } from "../types";
 import { KeyTarget } from "./FactList";
-import { Notice } from "./Notice";
+import { FormError } from "./Notice";
+import { SecretField, useFormClose } from "./TypedForm";
 import { useDialogFocus } from "./useDialogFocus";
 
 interface Props {
   item: KeyView;
   onRotated: (receipt: RotationReceipt) => void;
-  /** The request failed. Its reply may have been lost after native code rotated. */
-  onFailed?: () => void;
+  /** The list of keys may be old: the request failed, and its reply may have been lost after native code rotated, or the dialog reloaded the vault. */
+  onStale?: () => void;
   onClose: () => void;
 }
 
 /**
  * Replaces the secret of one key. The dialog cannot be closed while the request runs, so a
- * cancel never hides a request that may still commit. The typed value is cleared as soon as
- * the request ends, whatever the outcome.
+ * cancel never hides a request that may still commit. The typed value stays, masked, after a
+ * refusal: many providers show a new secret once (EU-05). It goes when the request succeeds, when
+ * the dialog closes and when AKM locks.
  */
-export function RotateDialog({ item, onRotated, onFailed, onClose }: Props) {
+export function RotateDialog({ item, onRotated, onStale, onClose }: Props) {
   const dialogRef = useDialogFocus<HTMLDivElement>();
   const titleId = useId();
   const fieldId = useId();
@@ -27,21 +29,16 @@ export function RotateDialog({ item, onRotated, onFailed, onClose }: Props) {
   const facts = useKeyRowFacts(item);
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const close = useFormClose(dialogRef, { typed: secret !== "", busy, onClose });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
     if (!secret) {
       setError("Paste the new secret value.");
+      document.getElementById(fieldId)?.focus();
       return;
     }
     setBusy(true);
@@ -51,9 +48,8 @@ export function RotateDialog({ item, onRotated, onFailed, onClose }: Props) {
       setSecret("");
       onRotated(receipt);
     } catch (cause) {
-      setSecret("");
-      setError(errorText(cause));
-      onFailed?.();
+      setError(cause);
+      onStale?.();
     } finally {
       setBusy(false);
     }
@@ -63,9 +59,7 @@ export function RotateDialog({ item, onRotated, onFailed, onClose }: Props) {
     <div
       className="overlay"
       role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
+      onMouseDown={close.onOutside}
     >
       <div
         ref={dialogRef}
@@ -88,24 +82,20 @@ export function RotateDialog({ item, onRotated, onFailed, onClose }: Props) {
           </div>
           <div className="field">
             <label htmlFor={fieldId}>New secret</label>
-            <input
-              id={fieldId}
-              type="password"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={busy}
-            />
+            <SecretField id={fieldId} value={secret} onChange={setSecret} disabled={busy} />
           </div>
-          {error && <Notice tone="error">{error}</Notice>}
           <div className="dialog-actions">
-            <button type="button" className="text-button" onClick={onClose} disabled={busy}>
-              Cancel
-            </button>
-            <button type="submit" className="btn" disabled={busy} aria-busy={busy || undefined}>
-              {busy ? "Rotating…" : "Rotate secret"}
-            </button>
+            {error !== null && <FormError error={error} onReloaded={onStale} />}
+            {close.question ?? (
+              <>
+                <button type="button" className="text-button" onClick={onClose} disabled={busy}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn" disabled={busy} aria-busy={busy || undefined}>
+                  {busy ? "Rotating…" : "Rotate secret"}
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

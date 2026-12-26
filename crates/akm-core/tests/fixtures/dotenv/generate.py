@@ -4,16 +4,26 @@ The `akm` values are written by hand from docs/design/unit3.md section 2. The `r
 come from python-dotenv, run without interpolation, over the exact bytes of each file. A case
 where they differ must carry a `note` that says why AKM differs on purpose.
 
+The writer table is read back by four readers that developers use: python-dotenv as it is by
+default (it replaces ${NAME}) and without interpolation, the parser of `node --env-file`
+(`util.parseEnv`), and Bash (`source`). `misread_by` records the readers that give another value,
+or that lose the variable after it. Node on the PATH and Git for Windows are needed for that part.
+
     python generate.py            rewrite the files and expected.json
     python generate.py --check    fail when a file or expected.json differs from the table
 
 Only fake values appear here. Run from any folder; paths follow this file.
 """
 import importlib.metadata
+import io
 import json
+import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 
+from dotenv import dotenv_values
 from dotenv.parser import parse_stream
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -187,24 +197,80 @@ CASES = [
 ]
 
 
-# (value, the line that dotenv::line writes for NAME "A"). python-dotenv must read each line
-# back to the same value.
+# (value, the line that dotenv::line writes for NAME "A", whether AKM names the variable because
+# common readers do not read such a value alike). A line that any reader here misreads must be
+# named. Next.js and dotenv-expand replace $NAME too, so every value with a $ is named.
 WRITER = [
-    ("abc-123", "A=abc-123"),
-    ("", "A=''"),
-    ("two words", "A='two words'"),
-    ("a # b", "A='a # b'"),
-    ("#start", "A='#start'"),
-    ("${HOME}/x", "A='${HOME}/x'"),
-    ("it's", 'A="it\'s"'),
-    ('say "hi"', 'A="say \\"hi\\""'),
-    ("back\\slash", 'A="back\\\\slash"'),
-    ("two\nlines", 'A="two\\nlines"'),
-    ("cr\r\nlf", 'A="cr\\r\\nlf"'),
-    ("tab\there", "A='tab\there'"),
-    ("  padded  ", "A='  padded  '"),
-    ("h\u00e9llo \u65e5\u672c", "A='h\u00e9llo \u65e5\u672c'"),
+    ("abc-123", "A=abc-123", False),
+    ("", "A=''", False),
+    ("two words", "A='two words'", False),
+    ("a # b", "A='a # b'", False),
+    ("#start", "A='#start'", False),
+    ("abcDEF123+/Zz9==", "A='abcDEF123+/Zz9=='", False),
+    ("a;echo ran&b|c<d>e", "A='a;echo ran&b|c<d>e'", False),
+    ("a`echo ran`b", "A='a`echo ran`b'", False),
+    ('say "hi"', "A='say \"hi\"'", False),
+    ('{"key":"a\\nb"}', "A='{\"key\":\"a\\nb\"}'", False),
+    ("back\\slash\\new\\table", "A='back\\slash\\new\\table'", False),
+    ("two\nlines", "A='two\nlines'", False),
+    ("-----BEGIN FAKE-----\nMII+/f==\n-----END FAKE-----\n",
+     "A='-----BEGIN FAKE-----\nMII+/f==\n-----END FAKE-----\n'", False),
+    ("tab\there", "A='tab\there'", False),
+    ("  padded  ", "A='  padded  '", False),
+    ("h\u00e9llo \u65e5\u672c", "A='h\u00e9llo \u65e5\u672c'", False),
+    ("it's", 'A="it\'s"', False),
+    ("it's\ntwo\tlines", 'A="it\'s\ntwo\tlines"', False),
+    # Named: no way to write these is read alike by every reader.
+    ("${HOME}/x", "A='${HOME}/x'", True),
+    ("pa$$w0rd", "A='pa$$w0rd'", True),
+    ('x"$(echo ran)"y', "A='x\"$(echo ran)\"y'", True),
+    ("two\\\\backslashes", "A='two\\\\backslashes'", True),
+    ("ends in \\", 'A="ends in \\\\"', True),
+    ('it\'s "x"', 'A="it\'s \\"x\\""', True),
+    ("it's\\new", 'A="it\'s\\\\new"', True),
+    ("it's `echo ran`", 'A="it\'s `echo ran`"', True),
+    ("it's $(echo ran)", 'A="it\'s $(echo ran)"', True),
+    ("cr\r\nlf", 'A="cr\\r\nlf"', True),
 ]
+
+NODE = """
+const fs = require('node:fs'), { parseEnv } = require('node:util');
+const read = (file) => parseEnv(fs.readFileSync(file, 'utf8'));
+console.log(JSON.stringify([process.versions.node, process.argv.slice(1).map((file) => [read(file).A, read(file).AFTER])]));
+"""
+BASH = r"""printf '%s\0' "$BASH_VERSION"
+for file in "$@"; do (unset A AFTER; . "$file" 2>/dev/null; printf '%s\0%s\0' "$A" "$AFTER"); done"""
+
+
+def read_back():
+    """The writer rows with the readers that misread each one, and the versions of the readers."""
+    expected = [[value, "d e"] for value, _, _ in WRITER]
+    got = {}
+    with tempfile.TemporaryDirectory() as folder:
+        files = []
+        for index, (_, line, _) in enumerate(WRITER):
+            file = pathlib.Path(folder, f"{index}.env")
+            file.write_bytes(f"{line}\nAFTER='d e'\n".encode())
+            files.append(str(file))
+        texts = [pathlib.Path(file).read_text(encoding="utf-8", newline="") for file in files]
+        for name, interpolate in (("python-dotenv", True), ("python-dotenv, no interpolation", False)):
+            read = [dotenv_values(stream=io.StringIO(text, newline=""), interpolate=interpolate) for text in texts]
+            got[name] = [[values.get("A"), values.get("AFTER")] for values in read]
+        node = subprocess.run(["node", "-e", NODE, *files], capture_output=True, check=True)
+        node_version, got["node --env-file"] = json.loads(node.stdout)
+        # Not the `bash` of the PATH: on Windows that can be WSL.
+        bash = pathlib.Path(os.environ["ProgramFiles"], "Git", "bin", "bash.exe")
+        shell = subprocess.run([str(bash), "-c", BASH, "read", *(file.replace("\\", "/") for file in files)],
+                               capture_output=True, check=True)
+        bash_version, *parts = shell.stdout.decode().split("\0")[:-1]
+        got["bash source"] = [list(pair) for pair in zip(parts[::2], parts[1::2], strict=True)]
+    rows = []
+    for index, (value, line, named) in enumerate(WRITER):
+        misread_by = [name for name, values in got.items() if values[index] != expected[index]]
+        if misread_by and not named:
+            sys.exit(f"{line!r} is misread by {misread_by} and AKM does not name it")
+        rows.append({"value": value, "line": line, "named": named, "misread_by": misread_by})
+    return rows, {"node": node_version, "bash": bash_version}
 
 
 def read_with_reference(path):
@@ -231,6 +297,7 @@ def main():
             "reader": read_with_reference(HERE / f"{name}.dotenv"),
             "note": note,
         })
+    rows, versions = read_back()
     document = {
         "reader": {
             "name": "python-dotenv",
@@ -238,13 +305,9 @@ def main():
             "call": "dotenv.parser.parse_stream(open(path, encoding='utf-8')); no interpolation",
         },
         "cases": cases,
-        "writer": [{"value": value, "line": line} for value, line in WRITER],
+        "writer_readers": versions,
+        "writer": rows,
     }
-    for value, line in WRITER:
-        from io import StringIO
-        back = [b.value for b in parse_stream(StringIO(line + "\n"))]
-        if back != [value]:
-            sys.exit(f"the reference reader does not read {line!r} back to {value!r}: {back!r}")
     text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
     target = HERE / "expected.json"
     if check:

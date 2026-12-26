@@ -99,8 +99,9 @@ test("a rotation sends the value once, clears the field and shows only the recei
   expect(within(screen.getByRole("dialog", { name: "Rotation proof" })).getByText("History").nextSibling?.textContent).toBe("1 earlier version in the vault history");
 });
 
-test("a refused rotation keeps the dialog open, clears the typed value and claims no success", async () => {
+test("a refused rotation keeps the dialog open with the typed value, and claims no success", async () => {
   boot({
+    vault_lock: () => undefined,
     key_rotate: () => { throw { kind: "invalid", message: "the new secret is the same as the current secret, so nothing was changed." }; },
   }, () => [key()]);
   await openDetail("Rotation proof");
@@ -108,9 +109,51 @@ test("a refused rotation keeps the dialog open, clears the typed value and claim
   fireEvent.change(screen.getByLabelText("New secret"), { target: { value: OLD_SECRET } });
   fireEvent.click(screen.getAllByRole("button", { name: "Rotate secret" }).at(-1)!);
   await screen.findByText(/nothing was changed/);
-  expect((screen.getByLabelText("New secret") as HTMLInputElement).value).toBe("");
+  // Many providers show a new secret once, so a refusal does not throw it away (EU-05).
+  expect((screen.getByLabelText("New secret") as HTMLInputElement).value).toBe(OLD_SECRET);
   expect(document.body.textContent).not.toContain("Rotated “");
+  // A lock is the end of it.
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Lock now" })); });
+  expect(screen.getByRole("button", { name: "Unlock vault" })).toBeTruthy();
+  expect([...document.querySelectorAll("input")].map((input) => input.value)).not.toContain(OLD_SECRET);
 });
+
+// The refusal can arrive before the lock event and the next status, and it says that the session is over.
+for (const [form, command, open, type, submit] of [
+  ["Rotate", "key_rotate", async () => {
+    await openDetail("Rotation proof");
+    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+  }, () => fireEvent.change(screen.getByLabelText("New secret"), { target: { value: NEW_SECRET } }), "Rotate secret"],
+  ["Add", "key_add", async () => {
+    await act(async () => { render(<App />); });
+    fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+  }, () => {
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fake title" } });
+    fireEvent.change(screen.getByLabelText("Secret"), { target: { value: NEW_SECRET } });
+  }, "Add key"],
+  ["Import", "env_import", async () => {
+    await act(async () => { render(<App />); });
+    fireEvent.click(await screen.findByRole("button", { name: "Use keys" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import .env…" }));
+  }, () => {
+    fireEvent.change(screen.getByLabelText("Target project"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Target environment"), { target: { value: "dev" } });
+    fireEvent.change(screen.getByLabelText("Paste the .env contents"), { target: { value: `FAKE_KEY=${NEW_SECRET}` } });
+  }, "Review import"],
+] as const) {
+  test(`${form}: a native answer that the session is locked drops what was typed, before any lock event`, async () => {
+    boot({
+      [command]: () => { throw { kind: "locked", message: "The session is locked or expired. Unlock the vault again." }; },
+      vault_dismiss_warnings: () => undefined,
+    }, () => [key()]);
+    await open();
+    type();
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: submit })); });
+    expect(native.invoke.mock.calls.filter(([name]) => name === command)).toHaveLength(1);
+    expect([...document.querySelectorAll("input, textarea")].map((field) => (field as HTMLInputElement).value).join()).not.toContain(NEW_SECRET);
+    expect(screen.getByRole("button", { name: "Unlock vault" })).toBeTruthy();
+  });
+}
 
 test("a pending rotation cannot be cancelled or closed, so no cancel hides a request that may commit", async () => {
   let finish!: (value: unknown) => void;

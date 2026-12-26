@@ -9,8 +9,9 @@ import { plural } from "../format";
 import { drawnText } from "../rowFacts";
 import { FilterSelect, uniqueOptions } from "./FilterSelect";
 import { Icon } from "./Icon";
-import { Notice } from "./Notice";
+import { FormError, Notice } from "./Notice";
 import { ReadFailure } from "./ReadFailure";
+import { useFormClose } from "./TypedForm";
 import { useDialogFocus } from "./useDialogFocus";
 
 interface Message {
@@ -38,6 +39,14 @@ const IMPORT_FAILED = "The import reported an error. This does not confirm that 
 const IMPORT_LOST = "The import sent no answer to this window. This does not confirm that nothing was saved. A saved-operation notice gives the outcome when AKM recorded one.";
 const IMPORT_UNCONFIRMED = "The import could not be confirmed after the session changed. Check the keys before you try again.";
 
+/** What to add to a save when it holds values that `.env` readers do not read alike (EU-02). */
+function differentlyRead(names: string[]): string {
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 10).map(drawnText).join(", ");
+  const more = names.length > 10 ? ` and ${names.length - 10} more` : "";
+  return ` Some programs do not read these values as AKM wrote them: ${shown}${more}. Check them in your program. Open terminal with keys gives a program the exact values.`;
+}
+
 /** True when nothing but the reply settled the receipt, so the reply is the outcome to show. */
 function replySettled(receipt: number | null): boolean {
   return receipt === null || receiptState(receipt)?.by === "reply";
@@ -61,7 +70,7 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
   const [importText, setImportText] = useState("");
   const [importProject, setImportProject] = useState("");
   const [importEnvironment, setImportEnvironment] = useState("");
-  const [importError, setImportError] = useState<string | null>(null);
+  const [importError, setImportError] = useState<unknown>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
   const [launch, setLaunch] = useState<Tracked | null>(null);
   // An import that was dispatched before this form was mounted is tracked too, with the request of no
@@ -187,14 +196,8 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
     return () => window.clearTimeout(timer);
   }, [preview.value, hidePreview]);
 
-  useEffect(() => {
-    if (!importing) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !importBusy) closeImport();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [importing, importBusy, closeImport]);
+  const importTyped = importing && (importText !== "" || importProject !== project || importEnvironment !== environment);
+  const importClose = useFormClose(importDialogRef, { typed: importTyped, busy: importBusy, onClose: closeImport, open: importing });
 
   function chooseProject(value: string) {
     hidePreview();
@@ -271,9 +274,9 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
     const currentRequest = ++sideEffectRequest.current;
     setMessage(null);
     try {
-      const savedPath = await api.saveEnv(project, environment);
+      const saved = await api.saveEnv(project, environment);
       if (currentRequest !== sideEffectRequest.current) return;
-      if (savedPath) setMessage({ tone: "ok", text: `Saved plaintext secrets to ${savedPath}. Keep this file out of source control and cloud sharing.` });
+      if (saved) setMessage({ tone: "ok", text: `Saved plaintext secrets to ${saved.path}. Keep this file out of source control and cloud sharing.${differentlyRead(saved.readDifferently)}` });
     } catch (cause) {
       if (currentRequest === sideEffectRequest.current) setMessage({ tone: "error", text: errorText(cause) });
     }
@@ -316,10 +319,12 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
 
     if (!importProject.trim() || !importEnvironment.trim()) {
       setImportError("Choose the target project and environment. Imports never search other scopes.");
+      document.getElementById(importProject.trim() ? "import-environment" : "import-project")?.focus();
       return;
     }
     if (!importText.trim()) {
       setImportError("Paste at least one NAME=value line.");
+      document.getElementById("import-text")?.focus();
       return;
     }
 
@@ -344,7 +349,7 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
       });
     } catch (cause) {
       if (currentRequest === importRequest.current && replySettled(receipt)) {
-        setImportError(errorText(cause));
+        setImportError(cause);
         setMessage({ tone: "error", text: errorText(cause) });
       }
     }
@@ -517,9 +522,7 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
         <div
           className="overlay overlay-drawer"
           role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !importBusy) closeImport();
-          }}
+          onMouseDown={importClose.onOutside}
         >
           <div
             ref={importDialogRef}
@@ -598,25 +601,28 @@ export function UseKeys({ readOnly = false }: { readOnly?: boolean }) {
                     Empty values are rejected. AKM then opens a confirmation window
                     that lists the entry names. Nothing is saved until you confirm there.
                   </Notice>
-
-                  {importBusy && <Notice tone="info">Waiting for your answer in the AKM confirmation window. Nothing is saved until you confirm there.</Notice>}
-                  {importNote && <Notice tone="info">{importNote}</Notice>}
-                  {importError && <Notice tone="error">{importError}</Notice>}
                 </div>
               </div>
 
               <div className="drawer-foot end">
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={closeImport}
-                  disabled={importBusy}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn" disabled={importBusy} aria-busy={importBusy || undefined}>
-                  {importBusy ? "Waiting for confirmation…" : "Review import"}
-                </button>
+                {importBusy && <Notice tone="info">Waiting for your answer in the AKM confirmation window. Nothing is saved until you confirm there.</Notice>}
+                {importNote && <Notice tone="info">{importNote}</Notice>}
+                {importError !== null && <FormError error={importError} onReloaded={read.reload} />}
+                {importClose.question ?? (
+                  <>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={closeImport}
+                      disabled={importBusy}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn" disabled={importBusy} aria-busy={importBusy || undefined}>
+                      {importBusy ? "Waiting for confirmation…" : "Review import"}
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>

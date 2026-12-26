@@ -19,12 +19,18 @@ export interface BoundaryOptions {
   terminal?: "hold" | "transport";
   /**
    * `hold`: an import does not answer, as when its native confirmation is still open. The test ends
-   * it with `__akmTest.applyImport`, which adds `importAdds` to the keys.
+   * it with `__akmTest.applyImport`, which adds `importAdds` to the keys. `decline`: the user said no there.
    */
-  importReply?: "hold";
+  importReply?: "hold" | "decline";
   importAdds?: Partial<KeyView>[];
   /** The vault has an older format, so the page offers the format upgrade. */
   needsUpgrade?: boolean;
+  /** Native refuses each of these commands with this error, every time. */
+  refusals?: Record<string, { kind: string; message: string }>;
+  /** Another program changed the vault file, until the page reloads the vault. */
+  changedOnDisk?: boolean;
+  /** AKM starts locked, and the vault that it knows is not at its path. */
+  vaultMissing?: boolean;
 }
 
 export async function installNativeBoundaryMock(page: Page, theme = "light", retainedNotices?: OperationNotice[], retainedWarnings?: ApplicationNotice[], options: BoundaryOptions = {}) {
@@ -52,11 +58,12 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
     let next = 0;
     // Not a native reply: native code rejects only with a kind on the closed list in types.ts.
     const transportFailure = () => ({ kind: "transport", message: "Fake channel closed." });
-    let unlocked = true;
+    let unlocked = !options.vaultMissing;
+    let changedOnDisk = options.changedOnDisk ?? false;
     let owner: string | null = crypto.randomUUID();
     let claimed = false;
     let path = "C:/fake-test/vault.kdbx";
-    const status = () => ({ sessionId: unlocked ? owner : null, path, exists: true, unlocked, keyCount: unlocked ? 1 : 0, vaultName: unlocked ? "UI fixture" : null, needsUpgrade: options.needsUpgrade ?? false });
+    const status = () => ({ sessionId: unlocked ? owner : null, path, exists: !options.vaultMissing || unlocked, remembered: true, unlocked, keyCount: unlocked ? 1 : 0, vaultName: unlocked ? "UI fixture" : null, needsUpgrade: options.needsUpgrade ?? false });
     const key = {
       id: "test-entry-uuid", title: "OpenAI", username: null, issuer: "OpenAI",
       project: "demo", environment: "dev", scopes: ["chat"], tags: [],
@@ -99,6 +106,7 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
         unregisterCallback: (id: number) => callbacks.delete(id),
         invoke: async (command: string, args: Record<string, unknown>) => {
           calls.push({ command, args });
+          if (options.refusals?.[command]) throw options.refusals[command];
           switch (command) {
             case "plugin:event|listen": listeners.set(args.event as string, args.handler as number); return args.handler;
             case "plugin:event|unlisten": return;
@@ -117,7 +125,10 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
               unlocked = true;
               return status();
             }
+            case "vault_file_changed": return changedOnDisk;
             case "vault_reload":
+              changedOnDisk = false;
+              return status();
             case "vault_upgrade": return status();
             case "vault_warnings":
             case "vault_dismiss_warnings": {
@@ -160,7 +171,7 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
               { seq: "3", ts: "2026-10-31T00:00:00Z", action: "add-completed", keyTitle: "OpenAI", project: "demo", environment: "dev", keyId: "00000000-0000-4000-8000-000000000001", detail: "fake detail: 2 keys added, 1 updated" },
             ] };
             case "backup_info": return { path: "C:/fake-test/vault.kdbx.bak", exists: false, bytes: 0, modified: null };
-            case "env_import": return options.importReply === "hold" ? new Promise((resolve) => { answerImport = resolve; }) : { added: 0, updated: 1 };
+            case "env_import": return options.importReply === "hold" ? new Promise((resolve) => { answerImport = resolve; }) : options.importReply === "decline" ? null : { added: 0, updated: 1 };
             case "key_history": return [{ index: 0, modifiedAt: "2026-10-30T12:00:00Z", changed: ["Password"], secretChanged: true }];
             case "env_export": return "OPENAI_API_KEY=fake-browser-test-value\n";
             default: throw new Error(`Unexpected test IPC: ${command}`);

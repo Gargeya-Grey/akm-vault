@@ -10,6 +10,8 @@ pub struct Status {
     pub session_id: Option<String>,
     pub path: String,
     pub exists: bool,
+    /// AKM used this path before. False only for the place that AKM proposes for a first vault.
+    pub remembered: bool,
     pub unlocked: bool,
     pub key_count: usize,
     pub vault_name: Option<String>,
@@ -22,11 +24,21 @@ pub fn status_for(vault: &Vault) -> Status {
         session_id: None, // Filled from the completed native policy ticket at the IPC boundary.
         path: vault.path().display().to_string(),
         exists: true,
+        remembered: true,
         unlocked: true,
         key_count,
         vault_name: vault.name().map(str::to_string),
         needs_upgrade: vault.needs_upgrade(),
     }
+}
+
+/// The receipt of a saved `.env` file. It carries no secret.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedExport {
+    pub path: String,
+    /// The variables whose value common `.env` readers do not read alike (EU-02).
+    pub read_differently: Vec<String>,
 }
 
 #[derive(Serialize)]

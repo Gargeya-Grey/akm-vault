@@ -66,15 +66,19 @@ fn a_dotenv_line_leaves_no_uncleared_copy_of_its_value() {
         ),
         (
             "single quotes, long",
-            format!("fake-dotenv-marker {digits}"),
+            format!("fake-dotenv-marker \"{digits}\"\n\\{digits}\n"),
         ),
         (
             "escapes",
-            "fake-dotenv-marker\"with\\escapes\nand\rlines\tand tabs".to_string(),
+            "fake-dotenv-marker's \"with\\escapes\nand\rlines\tand tabs".to_string(),
         ),
         (
             "escapes, long",
-            format!("fake-dotenv-marker {}{}", "\"".repeat(40), "\n".repeat(40)),
+            format!(
+                "fake-dotenv-marker's {}{}",
+                "\"".repeat(40),
+                "\n".repeat(40)
+            ),
         ),
     ];
     for (case, value) in &cases {

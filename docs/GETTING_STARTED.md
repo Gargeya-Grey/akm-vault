@@ -42,12 +42,13 @@ Do you already have a `.env` file? Open **Use keys** and select **Import .env…
 
 **One key.** Open **Keys** and select the key. Select **Copy** to put the secret on the clipboard, or **Reveal** to see it. AKM hides a revealed secret after 30 seconds and tries to clear its copy from the clipboard after 30 seconds.
 
-**All the keys of a project.** Open **Use keys**, choose a project and an environment, and select **Save .env…**. The file holds your secrets as plain text. Keep it out of Git and delete it when you are done.
+**All the keys of a project.** Open **Use keys**, choose a project and an environment, and select **Save .env…**. The file holds your secrets as plain text. Keep it out of Git and delete it when you are done. If the file you choose holds other lines, AKM tells you which ones a save deletes, and asks first.
 
 ## Every day
 
 - AKM locks after 10 minutes without activity, and when Windows locks or sleeps. Select **Lock now** to lock it at once.
 - Open AKM and type your master password to unlock it.
+- If AKM says that it **cannot find your vault**, connect the drive or let the sync finish, then select **Try again**. If you moved the file, select **Browse…**.
 - Keys that are overdue or expire soon show at the top of **Keys**.
 - A key that you delete goes to the **Recycle Bin** first.
 - **Activity** lists what happened to your keys, on this computer.

@@ -42,6 +42,8 @@ mod session;
 mod settings;
 #[path = "../src/test_support.rs"]
 mod test_support;
+#[path = "../src/vault_file.rs"]
+mod vault_file;
 #[path = "../src/views.rs"]
 #[allow(unused_imports)]
 mod views;
@@ -273,6 +275,7 @@ impl review_window::ReviewDialog for &Terminal {
 /// that it opened last, unless a test names another one.
 const SESSION_SCOPED: &[&str] = &[
     "vault_activity",
+    "vault_file_changed",
     "vault_upgrade",
     "vault_reload",
     "keys_list",
@@ -392,6 +395,7 @@ fn main() {
     let settings_file = directory.path().join("fake-settings").join("settings.json");
     let app = mock_builder()
         .manage(VaultState(session.clone()))
+        .manage(vault_file::FileWatch::default())
         .manage(settings::PreferenceState(Arc::new(
             settings::FilePreferences::new(
                 Some(settings_file.clone()),
@@ -693,6 +697,7 @@ fn main() {
         directory.path(),
     );
     a_damaged_journal_is_replaced_only_after_the_user_approves(webview, &dialog, directory.path());
+    a_change_by_another_program_is_told_until_a_reload(webview, directory.path());
     a_stale_request_never_acts_on_the_session_that_replaced_its_own(
         webview,
         &session,
@@ -963,6 +968,59 @@ fn a_damaged_journal_is_replaced_only_after_the_user_approves(
     println!("PASS: audit_recover refuses an intact journal, a decline changes nothing, an approval keeps the damaged bytes and their SHA-256 and lets a reveal work again, and the first record of the new journal states the gap.");
 }
 
+/// EU-04: another program rotates a key while AKM is open. AKM says so from the next question
+/// until a reload, and never about a save of its own.
+fn a_change_by_another_program_is_told_until_a_reload(
+    webview: &tauri::Webview<MockRuntime>,
+    directory: &std::path::Path,
+) {
+    let (_, path) = open_new(webview, directory, "changed-outside.kdbx");
+    let changed = || call(webview, "vault_file_changed", serde_json::json!({}));
+    let added = call(
+        webview,
+        "key_add",
+        serde_json::json!({"draft": {"title": "Fake shared key", "secret": "fake-old-secret"}}),
+    )
+    .unwrap();
+    let id = added["id"].as_str().unwrap().to_string();
+    let reveal = || call(webview, "key_reveal", serde_json::json!({"id": id})).unwrap();
+    assert_eq!(changed().unwrap(), false, "AKM's own save is no news");
+
+    let mut other = akm_core::Vault::open(&path, PASSWORD).unwrap();
+    other.rotate(&id, "fake-new-secret".into()).unwrap();
+    assert_eq!(changed().unwrap(), true);
+    assert_eq!(changed().unwrap(), true, "it stays until a reload");
+    assert_eq!(reveal(), "fake-old-secret");
+
+    call(webview, "vault_reload", serde_json::json!({})).unwrap();
+    assert_eq!(changed().unwrap(), false);
+    assert_eq!(reveal(), "fake-new-secret");
+
+    // The size and the time answer for a file that has not been touched for a while. A file with
+    // another time is read, and the same bytes are no change.
+    let written = |ago: u64| {
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_secs(ago))
+            .unwrap();
+    };
+    for ago in [600, 300] {
+        written(ago);
+        assert_eq!(changed().unwrap(), false);
+        assert_eq!(changed().unwrap(), false);
+    }
+
+    // A file that is away for a moment, as while a sync client replaces it, is no answer.
+    let away = path.with_extension("away");
+    std::fs::rename(&path, &away).unwrap();
+    assert_eq!(changed().unwrap_err()["kind"], "io");
+    std::fs::rename(&away, &path).unwrap();
+    assert_eq!(changed().unwrap(), false);
+    println!("PASS: a change by another program is told until a reload, and AKM's own save, a new time and a missing file are not told as one.");
+}
+
 /// Class B (P2R2-03). Every command that acts on the open vault names the session of the page
 /// that made the request. A request that names session A, however late, does nothing to B.
 fn a_stale_request_never_acts_on_the_session_that_replaced_its_own(
@@ -985,6 +1043,7 @@ fn a_stale_request_never_acts_on_the_session_that_replaced_its_own(
     let scope = serde_json::json!({"project": "demo", "environment": "dev", "all": false});
     let requests = [
         ("vault_activity", serde_json::json!({})),
+        ("vault_file_changed", serde_json::json!({})),
         ("vault_upgrade", serde_json::json!({})),
         ("vault_reload", serde_json::json!({})),
         ("keys_list", serde_json::json!({})),
@@ -1061,7 +1120,7 @@ fn a_stale_request_never_acts_on_the_session_that_replaced_its_own(
         .unwrap(),
         "fake-b-secret"
     );
-    println!("PASS: all 21 session-scoped handlers refuse a request that names a retired session, leave B and the clipboard untouched, and still serve B's own requests.");
+    println!("PASS: all 22 session-scoped handlers refuse a request that names a retired session, leave B and the clipboard untouched, and still serve B's own requests.");
 }
 
 const PASSWORD: &str = "fake-dispatch-password-123!";

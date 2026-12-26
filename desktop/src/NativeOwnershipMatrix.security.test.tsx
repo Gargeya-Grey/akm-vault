@@ -32,7 +32,7 @@ function fixture() {
   const reply = deferred<Status>();
   let owner: string | null = a;
   let active = true;
-  const status = (): Status => ({ sessionId: active ? owner : null, path: "C:/fake/current.kdbx", exists: true, unlocked: active, keyCount: active ? 1 : 0, vaultName: active ? "Current" : null, needsUpgrade: false });
+  const status = (): Status => ({ sessionId: active ? owner : null, path: "C:/fake/current.kdbx", exists: true, remembered: true, unlocked: active, keyCount: active ? 1 : 0, vaultName: active ? "Current" : null, needsUpgrade: false });
   const completed: Status = { ...status(), sessionId: b, path: "C:/fake/private-b.kdbx", vaultName: "Private B" };
   native.invoke.mockReset().mockImplementation(async (command: string, args?: Record<string, unknown>) => {
     if (command === "vault_status") return status();

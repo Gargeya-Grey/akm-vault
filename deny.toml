@@ -9,8 +9,12 @@ targets = ["x86_64-pc-windows-msvc"]
 [advisories]
 # A vulnerability, unmaintained crate or yanked crate is an error. An advisory
 # that AKM cannot reach still shows here until a person reads it and lists it
-# in `ignore` with a reason (none today).
-ignore = []
+# in `ignore` with a reason.
+ignore = [
+    # Read 2026-12-26 (docs/FINDINGS.md SEC-06). It reports no defect, only that chrono has no
+    # maintainer, and no version is marked as fixed. The KDBX library `keepass` needs chrono too.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; no known defect; keepass depends on it" },
+]
 
 [licenses]
 # Every license that the Windows dependency graph uses today (cargo deny,
