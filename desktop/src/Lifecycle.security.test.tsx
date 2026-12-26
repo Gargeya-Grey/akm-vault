@@ -99,8 +99,9 @@ test("a rotation sends the value once, clears the field and shows only the recei
   expect(within(screen.getByRole("dialog", { name: "Rotation proof" })).getByText("History").nextSibling?.textContent).toBe("1 earlier version in the vault history");
 });
 
-test("a refused rotation keeps the dialog open, clears the typed value and claims no success", async () => {
+test("a refused rotation keeps the dialog open with the typed value, and claims no success", async () => {
   boot({
+    vault_lock: () => undefined,
     key_rotate: () => { throw { kind: "invalid", message: "the new secret is the same as the current secret, so nothing was changed." }; },
   }, () => [key()]);
   await openDetail("Rotation proof");
@@ -108,8 +109,13 @@ test("a refused rotation keeps the dialog open, clears the typed value and claim
   fireEvent.change(screen.getByLabelText("New secret"), { target: { value: OLD_SECRET } });
   fireEvent.click(screen.getAllByRole("button", { name: "Rotate secret" }).at(-1)!);
   await screen.findByText(/nothing was changed/);
-  expect((screen.getByLabelText("New secret") as HTMLInputElement).value).toBe("");
+  // Many providers show a new secret once, so a refusal does not throw it away (EU-05).
+  expect((screen.getByLabelText("New secret") as HTMLInputElement).value).toBe(OLD_SECRET);
   expect(document.body.textContent).not.toContain("Rotated “");
+  // A lock is the end of it.
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Lock now" })); });
+  expect(screen.getByRole("button", { name: "Unlock vault" })).toBeTruthy();
+  expect([...document.querySelectorAll("input")].map((input) => input.value)).not.toContain(OLD_SECRET);
 });
 
 test("a pending rotation cannot be cancelled or closed, so no cancel hides a request that may commit", async () => {

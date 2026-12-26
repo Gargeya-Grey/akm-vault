@@ -1,11 +1,12 @@
-import { useEffect, useId, useState } from "react";
-import { api, errorText } from "../api";
+import { useId, useState } from "react";
+import { api } from "../api";
 import { useKeyRowFacts } from "../rowFacts";
 import { dateOnlyExpiry } from "../schedule";
 import type { KeyDraft, KeyView } from "../types";
 import { KeyTarget } from "./FactList";
 import { Icon } from "./Icon";
-import { Notice } from "./Notice";
+import { FormError } from "./Notice";
+import { SecretField, useFormClose } from "./TypedForm";
 import { useDialogFocus } from "./useDialogFocus";
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
   item?: KeyView;
   /** Null when an edit changed nothing, so native code saved nothing. */
   onSaved: (item: KeyView | null) => void;
-  /** The request failed. Its reply may have been lost after native code saved. */
-  onFailed?: () => void;
+  /** The list of keys may be old: the request failed, and its reply may have been lost after native code saved, or the form reloaded the vault. */
+  onStale?: () => void;
   onClose: () => void;
 }
 
@@ -68,7 +69,7 @@ function shownText(item?: KeyView) {
   };
 }
 
-export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
+export function KeyForm({ item, onSaved, onStale, onClose }: Props) {
   const editing = item !== undefined;
   const dialogRef = useDialogFocus<HTMLDivElement>();
   const targetId = useId();
@@ -88,41 +89,35 @@ export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
   const [expires, setExpires] = useState(shown.expires);
   const [rotation, setRotation] = useState(shown.rotation);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   // An edit names and judges only the fields whose text the user changed (FW-03, D2B-02). Native
   // code keeps every other field exactly as it was stored, so a stored value that the form's own
   // rules would refuse never blocks an edit of another field.
   const changed = (now: string, was: string) => !editing || now !== was;
   const rotationJudged = changed(rotation, shown.rotation);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  const now: typeof shown = { title, username, issuer, project, environment, envVar, url, scopes, tags, notes, expires, rotation };
+  const typed = secret !== "" || Object.entries(now).some(([field, text]) => text !== shown[field as keyof typeof shown]);
+  const close = useFormClose(dialogRef, { typed, busy, onClose });
+
+  /** Says what the form still needs, and goes to the field that it names. */
+  function ask(field: string, text: string) {
+    setError(text);
+    document.getElementById(field)?.focus();
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
 
-    if (changed(title, shown.title) && !title.trim()) {
-      setError("Give the key a title.");
-      return;
-    }
-
-    if (!editing && !secret) {
-      setError("Paste the secret value.");
-      return;
-    }
+    if (changed(title, shown.title) && !title.trim()) return ask("key-title", "Give the key a title.");
+    if (!editing && !secret) return ask("key-secret", "Paste the secret value.");
 
     let rotationDays: number | null = null;
     if (rotationJudged && rotation.trim()) {
       const parsed = Number(rotation);
       if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_ROTATION_DAYS) {
-        setError(`Rotation must be a whole number of days between 1 and ${MAX_ROTATION_DAYS}.`);
-        return;
+        return ask("key-rotation", `Rotation must be a whole number of days between 1 and ${MAX_ROTATION_DAYS}.`);
       }
       rotationDays = parsed;
     }
@@ -149,8 +144,8 @@ export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
         : await api.add(draft);
       onSaved(saved);
     } catch (cause) {
-      setError(errorText(cause));
-      onFailed?.();
+      setError(cause);
+      onStale?.();
     } finally {
       setBusy(false);
     }
@@ -160,9 +155,7 @@ export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
     <div
       className="overlay overlay-drawer"
       role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
+      onMouseDown={close.onOutside}
     >
       <div
         ref={dialogRef}
@@ -236,15 +229,12 @@ export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
                   <label htmlFor="key-secret">
                     Secret {editing && <span className="label">(optional)</span>}
                   </label>
-                  <input
+                  <SecretField
                     id="key-secret"
-                    type="password"
                     value={secret}
-                    onChange={(event) => setSecret(event.target.value)}
+                    onChange={setSecret}
                     placeholder={editing ? "Leave blank to keep it" : "sk-…"}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-describedby="key-secret-note"
+                    describedBy="key-secret-note"
                   />
                   <p className="field-note" id="key-secret-note">
                     {editing
@@ -386,22 +376,25 @@ export function KeyForm({ item, onSaved, onFailed, onClose }: Props) {
                 </div>
               </div>
             </section>
-
-            {error && <Notice tone="error">{error}</Notice>}
           </div>
 
           <div className="drawer-foot end">
-            <button
-              type="button"
-              className="text-button"
-              onClick={onClose}
-              disabled={busy}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn" disabled={busy} aria-busy={busy || undefined}>
-              {busy ? "Saving…" : editing ? "Save changes" : "Add key"}
-            </button>
+            {error !== null && <FormError error={error} onReloaded={onStale} />}
+            {close.question ?? (
+              <>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={onClose}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn" disabled={busy} aria-busy={busy || undefined}>
+                  {busy ? "Saving…" : editing ? "Save changes" : "Add key"}
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

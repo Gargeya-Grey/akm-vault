@@ -36,7 +36,9 @@ function tokenColour(page: Page, name: string) {
 
 // Class I: every dialog in the app. The inventory is `grep -rn "role=\"dialog\"" desktop/src`:
 // KeyDetail, KeyForm (add and edit), RotateDialog, ConfirmDialog (move to the Recycle Bin, delete
-// for good, format upgrade) and the Use keys import drawer.
+// for good, format upgrade) and the Use keys import drawer. A refused form shows its message and a
+// Reload button in the row of its buttons (EU-06, EU-08).
+const CHANGED = { kind: "changedOnDisk", message: "The vault changed on disk. Your change was not saved. Reload before trying again." };
 const openers: { name: string; open: (page: Page) => Promise<void>; options?: Parameters<typeof installNativeBoundaryMock>[4] }[] = [
   { name: "the Add key drawer", open: (page) => page.getByRole("button", { name: "Add key", exact: true }).click() },
   {
@@ -77,6 +79,36 @@ const openers: { name: string; open: (page: Page) => Promise<void>; options?: Pa
       await page.locator(".key-row").first().click();
       await page.getByRole("button", { name: "Rotate secret" }).click();
       await expect(page.getByRole("dialog", { name: "Rotate secret" })).toBeVisible();
+    },
+  },
+  {
+    name: "the refused Add key drawer",
+    options: { refusals: { key_add: CHANGED } },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Add key", exact: true }).click();
+      await page.getByLabel("Title").fill("Fake OpenAI");
+      await page.getByLabel("Secret").fill("fake-secret-value");
+      await page.getByRole("dialog").getByRole("button", { name: "Add key" }).click();
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Reload vault" })).toBeVisible();
+    },
+  },
+  {
+    name: "the refused delete confirmation",
+    options: { refusals: { key_remove: CHANGED } },
+    open: async (page) => {
+      await page.locator(".key-row").first().click();
+      await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Move to Recycle Bin" }).click();
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Reload vault" })).toBeVisible();
+    },
+  },
+  {
+    name: "a form that asks before it drops typed text",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Add key", exact: true }).click();
+      await page.getByLabel("Title").fill("Fake OpenAI");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Keep editing" })).toBeFocused();
     },
   },
   {

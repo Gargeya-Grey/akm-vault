@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
-import { api, errorText } from "../api";
+import { api } from "../api";
 import { nativeReads, useNativeRead } from "../nativeRead";
 import { needsAttention, plural, rotationUsed, statusDescription } from "../format";
 import { attentionOf } from "../reminders";
@@ -67,8 +67,9 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
   );
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [rotatingId, setRotatingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+  // Not only its ID: the dialog holds a typed secret, so it stays when a read loses the key (EU-05).
+  const [rotatingItem, setRotatingItem] = useState<KeyView | null>(null);
   const now = useNow(all);
   const statusId = useId();
 
@@ -132,7 +133,7 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
   const selected = find(selectedId);
   const deleting = find(deletingId);
   const deletingFacts = deleting && factsOf(deleting);
-  const rotating = find(rotatingId);
+  const rotating = rotatingItem && (find(rotatingItem.id) ?? rotatingItem);
   const unchanged = flash !== null && typeof flash === "object" ? find(flash.unchanged) : null;
   const notice = typeof flash === "string" || flash === null ? flash
     : `No change: ${unchanged ? namedKey(factsOf(unchanged)) : "the key"} already has these values, so nothing was saved.`;
@@ -165,7 +166,7 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
   function rotated(receipt: RotationReceipt) {
     read.apply((current) => current.map((key) => (key.id === receipt.key.id ? receipt.key : key)));
     setSelectedId(receipt.key.id);
-    setRotatingId(null);
+    setRotatingItem(null);
     setFlash(
       `Rotated ${namedKey(keyRowFacts(receipt.key, now, shortId))}. The old secret stays in the vault history. Rotating here does not change the secret at the provider.`,
     );
@@ -184,7 +185,7 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
       setFlash(`Moved ${name} to the Recycle Bin. Restore it there, or delete it for good. Check backup notices before you rely on encrypted backups.`);
       setDeletingId(null);
     } catch (cause) {
-      setDeleteError(errorText(cause));
+      setDeleteError(cause);
       // A lost reply may hide a removal that native code made, so the list reads again.
       read.reload();
     } finally {
@@ -420,7 +421,7 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
           }}
           onRotate={() => {
             setSelectedId(null);
-            setRotatingId(selected.id);
+            setRotatingItem(selected);
           }}
           onDelete={() => {
             setDeleteError(null);
@@ -434,7 +435,7 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
         <KeyForm
           item={formItem ?? undefined}
           onSaved={saved}
-          onFailed={read.reload}
+          onStale={read.reload}
           onClose={() => setFormItem(undefined)}
         />
       )}
@@ -443,8 +444,8 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
         <RotateDialog
           item={rotating}
           onRotated={rotated}
-          onFailed={read.reload}
-          onClose={() => { setSelectedId(rotating.id); setRotatingId(null); }}
+          onStale={read.reload}
+          onClose={() => { setSelectedId(rotating.id); setRotatingItem(null); }}
         />
       )}
 
@@ -454,6 +455,8 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
           confirmLabel="Move to Recycle Bin"
           busy={deletingBusy}
           destructive={false}
+          error={deleteError}
+          onReloaded={read.reload}
           onConfirm={remove}
           onCancel={() => { setSelectedId(deleting.id); setDeletingId(null); }}
         >
@@ -463,7 +466,6 @@ export function KeysView({ readOnly = false, summary }: { readOnly?: boolean; su
             restore it, or to delete it for good. Nothing is deleted for good until you ask.
           </p>
           <KeyTarget facts={deletingFacts} />
-          {deleteError && <Notice tone="error">{deleteError}</Notice>}
         </ConfirmDialog>
       )}
     </main>

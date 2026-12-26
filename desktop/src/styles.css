@@ -529,8 +529,8 @@ button:disabled { cursor: default; opacity: 0.4; }
 /* Dialogs and drawers */
 .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .overlay-drawer { place-items: stretch end; padding: 0; }
-/* The scroll padding keeps a control that scrolls into view above the sticky footer, which wraps to three rows at 200 percent text. */
-.drawer { display: flex; flex-direction: column; width: min(540px, 100vw); height: 100vh; overflow-y: auto; scroll-padding-bottom: 6rem; border-radius: var(--r-group) 0 0 var(--r-group); animation: drawer-in var(--t-slow) var(--ease); }
+/* The scroll padding keeps a control that scrolls into view above the sticky footer, which wraps to three rows at 200 percent text. The footer's own controls are always in sight, so they take the padding back: focus on one never moves the form. */
+.drawer { --foot-room: 6rem; display: flex; flex-direction: column; width: min(540px, 100vw); height: 100vh; overflow-y: auto; scroll-padding-bottom: var(--foot-room); border-radius: var(--r-group) 0 0 var(--r-group); animation: drawer-in var(--t-slow) var(--ease); }
 @keyframes drawer-in { from { transform: translateX(44px); } to { transform: translateX(0); } }
 .drawer:focus, .confirm:focus { outline: none; }
 .drawer form { display: flex; flex: 1; flex-direction: column; }
@@ -538,7 +538,16 @@ button:disabled { cursor: default; opacity: 0.4; }
 .drawer-notes { display: grid; gap: 8px; margin-top: 12px; }
 .drawer-foot.end { justify-content: flex-end; }
 .import-scope { margin-top: 14px; }
-.form-error { margin-top: 14px; }
+/* What a request answered stands in the row of the buttons, on a line of its own. */
+.form-error, .drawer-foot > .notice { flex: 1 0 100%; }
+.form-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.form-error > .notice { flex: 1 1 260px; }
+.unlock-form .form-error { margin-top: 14px; }
+.drawer:has(.drawer-foot > .form-error) { --foot-room: 11rem; }
+.drawer-foot * { scroll-margin-bottom: calc(-1 * var(--foot-room)); }
+/* The question takes the place of a form's buttons, so a form still has one filled button. */
+.discard-question { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.discard-question p { margin: 0 auto 0 0; font-weight: 500; }
 .drawer-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 26px; background: var(--float); box-shadow: inset 0 1px 0 var(--line); }
 .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 26px 18px; }
 .drawer-ident { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
