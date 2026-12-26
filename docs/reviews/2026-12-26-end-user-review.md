@@ -5,7 +5,7 @@
 - Question: what stops or hurts a real person who keeps API keys in AKM every day? The earlier reviews asked whether the code keeps its own contracts.
 - Result: **15 P2 and 19 P3 findings, all open.** No product code changed. The rows, with the code references and the closing tests, are EU-01 to EU-34 in [FINDINGS.md](../FINDINGS.md).
 - No score. The measured score stays 91.75/100 ([third full review](2026-11-14-full-review-3.md)).
-- **Not for a public pull request while the findings are open.** [SECURITY.md](../../SECURITY.md) forbids that, and the repository was found public on the day of this review (EU-35).
+- **Not for a public pull request while the findings are open.** [SECURITY.md](../../SECURITY.md) forbids that, and the repository was found public on the day of this review (EU-35). Later that day the owner decided that it stays public. So this review goes out together with the fixes of EU-01 to EU-09; SECURITY.md sends readers to [FINDINGS.md](../FINDINGS.md) for the defects that stay open.
 
 ## The intention, as the documents state it
 
