@@ -95,24 +95,24 @@ The CLI is complete and proved. The desktop app is the product that the owner wi
 
 ## Last full check run
 
-On the source of `39907d6`, the end of end-user fix round 1 (2026-12-26, fake data only, Rust builds in `<build>`).
+On the source of `6e0b5bc`, the end of end-user fix round 1 with the updated libraries (2026-12-26, fake data only, Rust builds in `<build>`).
 
 - Rust: `cargo fmt --check` and Clippy (`-D warnings`) clean. `cargo test --workspace --offline --locked --no-fail-fast`, run by package: 724 passed, 0 failed, 2 ignored. Three tests that need a real symbolic link printed NOT RUN: this account has no symbolic-link privilege.
 - Frontend: `npm run build` exit 0; `npm test` 843 passed in 49 files; `npm run test:ui` 220 passed in headless Edge (mocked native boundary). The Tauri release build exit 0; the setup program was built and not installed.
-- A flaky browser test, repaired in `1bbdcc1`: the wheel test took its reference before the last wheel turn arrived. It waits for all turns now, and 15 of 15 runs passed.
-- Real reader on the `akm.exe` below: KeePassXC 2.8.0 interchange PASS. `check_no_network.py` PASS. `check_docs.py` PASS in the fast mode and in the full mode. `generate.py --check` PASS (python-dotenv, Node and Bash read the `.env` writer's table).
+- A flaky browser test, repaired in `1bbdcc1`: the wheel test took its reference before the last wheel turn arrived. It waits for all turns now, and 15 of 15 runs passed. A second one, repaired in `6e0b5bc`: Playwright scrolls a form itself when it has to try a click again, so the scroll test presses keys now; 30 of 30 runs passed on a busy computer, and the test still fails without the CSS that it protects.
+- Real reader on the `akm.exe` below: KeePassXC 2.8.0 interchange PASS, and kdbxweb PASS. `check_no_network.py` PASS. `check_dependencies.ps1` PASS after the updates of SEC-07 and the listed notice of SEC-06. `check_docs.py` PASS in the fast mode and in the full mode. `generate.py --check` PASS (python-dotenv, Node and Bash read the `.env` writer's table).
 - Publication: the scan of the head is clean. It refuses `84789fd`, `b4c3e2c` and `c3953cc` for one stale checksum in `opaque-files.txt`, which `7fcd83f` corrects; the file holds made-up fixture values only. Each outgoing commit was read. GitHub shows no secret alert.
-- Not run in this round, because nothing that they cover changed or because they need the owner: kdbxweb, `check_dependencies.ps1`, the tests of the Python and PowerShell tools, and every mode of `verify_windows_app.ps1` (it replaces the owner's settings for its run). So no real window has shown the new screens or the new question of Save .env. These checks, and the two journal modes of that script, last ran on `168dbca` (2026-11-14).
-- CI: no result yet. The last runs on `main` ended after 3 seconds, because GitHub did not start the job (billing).
+- Not run in this round, because it needs the owner: every mode of `verify_windows_app.ps1` (it replaces the owner's settings for its run). So no real window has shown the new screens or the new question of Save .env. The two journal modes of that script last ran on `168dbca` (2026-11-14). `test_snapshot_runs_its_checks.py`, started from PowerShell 7.7.1 as in CI, passed 11 of its 12 checks on `ac2eede`; the twelfth, the test of the snapshot tool, passes since `6e0b5bc`.
+- CI: GitHub starts it again. The first run (51933805638, on `b4eeee2`) passed every step up to the snapshot check, which had never run on GitHub, and failed there: PowerShell 7 hands its module path to Windows PowerShell 5.1, and the crates of the other targets were not fetched. `fa7f1e1` corrects both, and gives each check its own step, because the failed no-network check had passed as a step. The checks of the pull request show the result of the next run.
 - Never run: R4-04, the real clipboard test, the full native GUI proof, the native import dialog, the terminal window of a real launch, a real window hide, a real OS lock, suspend and idle wait, a real lock while a copy stalls, the replace prompt of the real save window, Windows text at 150 and 200 percent, install on a clean computer, real high-contrast themes and a real screen reader. They need the owner present ([FIRST_USE.md](FIRST_USE.md)).
 
 ## Builds under test
 
-Builds of the source of `39907d6`, all unsigned and not installed, SHA-256. No full review has scored them; the score of 91.75 is of the builds of `4436dee`.
+Builds of the source of `6e0b5bc`, all unsigned and not installed, SHA-256. No full review has scored them; the score of 91.75 is of the builds of `4436dee`.
 
-- `akm-desktop.exe` `a7c5c6e1f07278a569a41109de1b3ea76eed84609f1876076b0b6a5d8eef3383`
-- `akm.exe` `a11abfb59fe73074cbff5799831900995d58f87482477759b4989f4823272c59`
-- `AKM_0.1.0_x64-setup.exe` `12e8b824bd70006a28bbb0e8e20f926c5ae194b7de657c99ac25ff43180f7dbc`
+- `akm-desktop.exe` `90f8d15310c8c169ba869b1a177c0309b8bed94ce805a0b9989ee6a2c3bf33ad`
+- `akm.exe` `6aff64703f0d5568ff9a6b5aa2a427d28778a2476e7287e549a8149ebb89d085`
+- `AKM_0.1.0_x64-setup.exe` `7f189ba9c26acd168b40f90b194039aa433f7a62305a63f136433ccd08d062e5`
 
 The build folder was temporary and is deleted; build again from the merged source for the owner-present tests. Each CI run uploads its own build with a `SHA256SUMS.txt`, and keeps it for 90 days.
 
@@ -204,7 +204,7 @@ One class is new in review 2: work without a bound on bytes that are not authent
 
 **Gates that need the owner.**
 
-1. GitHub Actions billing. CI has not run since 8 Nov 2026.
+1. GitHub Actions billing: no longer open. GitHub starts CI again since 2026-12-26.
 2. A rule that lets a disposable CI runner run the clipboard, real-window and install proofs (AGENTS.md, Safety). Unit 4 writes the workflow and the proposed wording.
 3. OS lock, suspend and a real idle wait on the owner's computer ([FIRST_USE.md](FIRST_USE.md)).
 4. Each merge. Publisher signing. The choice to publish.
@@ -217,10 +217,9 @@ The path is in "Destination, measures and path" above. **The one next action: th
 
 1. The merge of the pull request.
 2. The owner-present tests ([FIRST_USE.md](FIRST_USE.md)), with the P1 choice of R4-04.
-3. GitHub Actions billing, so that CI starts again. The release files come from a CI run.
-4. The release key: a minisign key pair on the owner's computer, free ([RELEASING.md](RELEASING.md), step 1). Without a publisher certificate Windows shows a SmartScreen warning.
-5. One install, upgrade and uninstall test on a clean computer. It has never run.
-6. The tag and the first release ([RELEASING.md](RELEASING.md), steps 3 to 5).
+3. The release key: a minisign key pair on the owner's computer, free ([RELEASING.md](RELEASING.md), step 1). Without a publisher certificate Windows shows a SmartScreen warning.
+4. One install, upgrade and uninstall test on a clean computer. It has never run.
+5. The tag and the first release ([RELEASING.md](RELEASING.md), steps 3 to 5). The release files come from a CI run; GitHub starts CI again since 2026-12-26.
 
 After that, or before it if the owner prefers: the open rows EU-10 to EU-15 (P2), of which EU-10, the import that refuses most ordinary `.env` files, meets a new user first.
 
@@ -267,7 +266,7 @@ The full checks ran on the merged tree of fix round 2 (`bc28959`) and passed. Th
 Open with the owner:
 
 1. One hour for the six owner-present tests (step 3 of the path). The owner's yes in chat allows one attempt of each test. They are the second part of the release gate, and the reason that two reviewers would not use the desktop app.
-2. GitHub Actions billing. GitHub refuses to start every CI job since 13 Nov 2026: "recent account payments have failed or your spending limit needs to be increased". The agent's token cannot read the billing pages (they need the `user` scope), so the owner checks Billing and plans in the account settings. CI has not run since 8 Nov 2026 (0.25 point).
+2. GitHub Actions billing. GitHub refuses to start every CI job since 13 Nov 2026: "recent account payments have failed or your spending limit needs to be increased". The agent's token cannot read the billing pages (they need the `user` scope), so the owner checks Billing and plans in the account settings (0.25 point). No longer open: GitHub starts CI again since 2026-12-26.
 3. The signing decision (1.0 point) and an install on a clean computer (0.5 point).
 4. The veto on the decisions of 2026-11-13: the planner's decisions of step 4 and of this section; the test removals of step 5; the Windows notification is removed (merged as `785748a`; Settings has no Reminders section, and a `reminders.json` file from an earlier version stays on disk untouched), the backup promise is narrower, and AGENTS.md has three changed rules (`git revert 41f96fd` takes them back).
 5. The active GitHub account of the owner's computer belongs to another project and cannot read this repository. Leave it as it is (owner, 14 Nov 2026); an agent uses this repository's account inside each command.
