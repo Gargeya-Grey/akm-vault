@@ -198,17 +198,18 @@ impl Drop for PreparedSettings {
     }
 }
 
+/// The vault path to show while AKM is locked, and whether AKM used it before.
 pub fn current_path(
     preferences: &dyn PreferenceStore,
     session: &crate::session::Session,
-) -> Result<PathBuf, CommandError> {
+) -> Result<(PathBuf, bool), CommandError> {
     if let Some(path) = session.path()? {
-        return Ok(path);
+        return Ok((path, true));
     }
     if let Some(path) = preferences.saved_vault_path() {
-        return Ok(path.into());
+        return Ok((path.into(), true));
     }
-    preferences.default_vault_path()
+    Ok((preferences.default_vault_path()?, false))
 }
 
 #[cfg(test)]

@@ -40,7 +40,7 @@ function fixture(options: { unlocked?: boolean; discard?: (args: Args) => unknow
   native.invoke.mockReset().mockImplementation(async (command: string, args?: Args) => {
     if (command === "env_import") return pending.promise;
     if (command === "view_discard") return options.discard?.(args);
-    if (command === "vault_status") return { sessionId: current, path: "C:/fake/current.kdbx", exists: true, unlocked: current !== null, keyCount: 1, vaultName: current ? "Fake" : null, needsUpgrade: false } satisfies Status;
+    if (command === "vault_status") return { sessionId: current, path: "C:/fake/current.kdbx", exists: true, remembered: true, unlocked: current !== null, keyCount: 1, vaultName: current ? "Fake" : null, needsUpgrade: false } satisfies Status;
     if (command === "vault_warnings") return { application: [], operations: [] };
     if (command === "vault_activity") return;
     if (command === "vault_lock") {
@@ -227,7 +227,7 @@ test("a discard that fails after another vault was opened locks the old session 
   await flush();
   expect(calls("view_discard")).toEqual([["view_discard", { sessionId: f.owner }]]);
   const replacement = crypto.randomUUID();
-  act(() => acceptNativeStatus({ sessionId: replacement, path: "C:/fake/other.kdbx", exists: true, unlocked: true, keyCount: 0, vaultName: "Other", needsUpgrade: false }));
+  act(() => acceptNativeStatus({ sessionId: replacement, path: "C:/fake/other.kdbx", exists: true, remembered: true, unlocked: true, keyCount: 0, vaultName: "Other", needsUpgrade: false }));
   expect(nativeOwner()).toBe(replacement);
   await act(async () => late.reject({ kind: "internal", message: "Could not deliver native presentation expiry." }));
   expect(calls("vault_lock").every(([, args]) => (args as Args)?.sessionId === f.owner)).toBe(true);

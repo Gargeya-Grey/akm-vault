@@ -84,21 +84,27 @@ pub async fn vault_status(
                 session.access(Access::Read, Some(expected), |vault| Ok(status_for(vault)))?;
             finish_status(&session, Access::Read, status)
         }
-        Err(error) if error.kind == "locked" => {
-            let path = current_path(preferences.as_ref(), &session)?;
-            Ok(Status {
-                session_id: None,
-                path: path.display().to_string(),
-                exists: path.exists(),
-                unlocked: false,
-                key_count: 0,
-                vault_name: None,
-                needs_upgrade: false,
-            })
-        }
+        Err(error) if error.kind == "locked" => locked_status(preferences.as_ref(), &session),
         Err(error) => Err(error),
     })
     .await
+}
+
+fn locked_status(
+    preferences: &dyn PreferenceStore,
+    session: &Session,
+) -> Result<Status, CommandError> {
+    let (path, remembered) = current_path(preferences, session)?;
+    Ok(Status {
+        session_id: None,
+        path: path.display().to_string(),
+        exists: path.exists(),
+        remembered,
+        unlocked: false,
+        key_count: 0,
+        vault_name: None,
+        needs_upgrade: false,
+    })
 }
 
 #[tauri::command]
@@ -1439,6 +1445,45 @@ mod tests {
             })
             .unwrap();
         (session, directory)
+    }
+
+    /// EU-09: the page must tell a known vault that is not there from a first start.
+    #[test]
+    fn eu09_the_locked_status_tells_a_missing_known_vault_from_a_first_start() {
+        let folder = tempfile::tempdir().unwrap();
+        let settings = folder.path().join("fake-settings.json");
+        let proposed = folder.path().join("proposed.kdbx");
+        let store = crate::settings::FilePreferences::new(Some(settings.clone()), Some(proposed));
+        let fresh = Session::new(
+            Arc::new(crate::session::MonotonicClock::default()),
+            Box::new(crate::clipboard::tests::FakeClipboard(Arc::default())),
+            Arc::new(|_| {}),
+        );
+        let seen = |session: &Session| {
+            let status = locked_status(&store, session).unwrap();
+            let name = Path::new(&status.path).file_name().unwrap().to_owned();
+            (
+                name.into_string().unwrap(),
+                status.exists,
+                status.remembered,
+            )
+        };
+        assert_eq!(seen(&fresh), ("proposed.kdbx".into(), false, false));
+
+        let known = folder.path().join("known.kdbx");
+        let saved = Settings {
+            vault_path: Some(known.display().to_string()),
+        };
+        fs::write(&settings, serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert_eq!(seen(&fresh), ("known.kdbx".into(), false, true));
+        fs::write(&known, b"fake").unwrap();
+        assert_eq!(seen(&fresh), ("known.kdbx".into(), true, true));
+
+        // A vault that was open in this run is known also when its path was never saved.
+        let (session, opened) = test_session();
+        session.lock().unwrap();
+        fs::remove_file(opened.path().join("vault.kdbx")).unwrap();
+        assert_eq!(seen(&session), ("vault.kdbx".into(), false, true));
     }
 
     /// A panic in a native step reaches the page as a fixed text, and `blocking` is the one

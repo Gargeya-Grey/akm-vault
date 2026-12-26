@@ -58,7 +58,7 @@ Status is a shape as well as a colour, and words always go with it. A filled dot
 - A secret field shows dots, never text. A pasted secret of several lines keeps its line breaks, says how many lines it holds, and takes no typing until it is cleared or pasted again.
 - A dialog covers every control outside it, and its surface is opaque.
 - At 150 and 200 percent text, at 900 and 1180 px, every action of a dialog or drawer can be scrolled into view, uncovered and inside the window. A row of actions wraps, a drawer keeps a scrolled control above its sticky footer, focus on a button of that footer never moves the form, and nothing scrolls sideways.
-- Outside the dialogs, at 150 and 200 percent text, at 900 x 620 and 900 x 800 px, on the lock screen in both modes and in each of the five views: every control takes a click at its centre when it is scrolled to the top or to the bottom of its view, no text is cut sideways, and nothing scrolls sideways. The page itself never scrolls; its views do. The test sets the root font of the page, not the Windows text setting, and it does not look for text that is cut at the top or the bottom of a box.
+- Outside the dialogs, at 150 and 200 percent text, at 900 x 620 and 900 x 800 px, on the lock screen in its three modes (unlock, create, vault not found) and in each of the five views: every control takes a click at its centre when it is scrolled to the top or to the bottom of its view, no text is cut sideways, and nothing scrolls sideways. The page itself never scrolls; its views do. The test sets the root font of the page, not the Windows text setting, and it does not look for text that is cut at the top or the bottom of a box.
 - In forced colours, each control, panel, mark and state keeps a boundary or a system colour. The block at the end of `styles.css` holds them.
 - A long user name wraps, and the action beside it stays in view. Many projects scroll inside the strip.
 - The current-section marker stays on its item at both rail widths.
@@ -68,7 +68,7 @@ Status is a shape as well as a colour, and words always go with it. A filled dot
 
 | Screen | Layout | Notes |
 |---|---|---|
-| Lock | Stage and form | First run and unlock share it |
+| Lock | Stage and form | First run, unlock and a known vault that is not there share it |
 | Keys | Project strip above glass groups | Grouped by project |
 | Key | Drawer | One secret on screen at a time |
 | Add or edit | Drawer | Four labelled groups |

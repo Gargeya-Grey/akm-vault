@@ -38,7 +38,7 @@ const key: KeyView = {
   secretChange: "unknown",
   historyCount: 0,
 };
-const status: Status = { sessionId: "fake-session", path: "C:/fake/a.kdbx", exists: true, unlocked: true, keyCount: 1, vaultName: "Fake", needsUpgrade: false };
+const status: Status = { sessionId: "fake-session", path: "C:/fake/a.kdbx", exists: true, remembered: true, unlocked: true, keyCount: 1, vaultName: "Fake", needsUpgrade: false };
 
 function respond() {
   native.invoke.mockImplementation(async (command: string) => {

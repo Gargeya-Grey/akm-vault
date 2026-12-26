@@ -29,7 +29,7 @@ const calls = (command: string) => native.invoke.mock.calls.filter(([name]) => n
 // arrives, like the real command, and may deliver it later.
 const world = { owner: crypto.randomUUID() as string | null, hold: undefined as undefined | Promise<unknown> };
 function status(): Status {
-  return { sessionId: world.owner, path: "C:/fake/vault.kdbx", exists: true, unlocked: world.owner !== null, keyCount: 1, vaultName: world.owner ? "Fake" : null, needsUpgrade: false };
+  return { sessionId: world.owner, path: "C:/fake/vault.kdbx", exists: true, remembered: true, unlocked: world.owner !== null, keyCount: 1, vaultName: world.owner ? "Fake" : null, needsUpgrade: false };
 }
 function installNative() {
   native.invoke.mockReset().mockImplementation(async (command: string, args?: { sessionId?: string | null }) => {

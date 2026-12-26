@@ -415,6 +415,8 @@ button:disabled { cursor: default; opacity: 0.4; }
 .pins-state.done { color: var(--accent); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; }
 .form-actions .btn { min-width: 150px; }
+.missing-path { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
+.missing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .lock { display: block; width: 100%; height: auto; overflow: visible; }
 .lock-shear { stroke: var(--line); stroke-width: 1; }
@@ -542,7 +544,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 .form-error, .drawer-foot > .notice { flex: 1 0 100%; }
 .form-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .form-error > .notice { flex: 1 1 260px; }
-.unlock-form .form-error { margin-top: 14px; }
+.unlock-copy .form-error { margin-top: 14px; }
 .drawer:has(.drawer-foot > .form-error) { --foot-room: 11rem; }
 .drawer-foot * { scroll-margin-bottom: calc(-1 * var(--foot-room)); }
 /* The question takes the place of a form's buttons, so a form still has one filled button. */

@@ -24,7 +24,7 @@ const stored: KeyView = {
 
 const addForm = () => render(<KeyForm onSaved={() => {}} onClose={() => {}} />);
 const editForm = () => render(<KeyForm item={stored} onSaved={() => {}} onClose={() => {}} />);
-const createVault = () => render(<Unlock status={{ sessionId: null, path: "C:/fake/vault.kdbx", exists: false, unlocked: false, keyCount: 0, vaultName: null, needsUpgrade: false }} onUnlocked={() => {}} />);
+const createVault = () => render(<Unlock status={{ sessionId: null, path: "C:/fake/vault.kdbx", exists: false, remembered: false, unlocked: false, keyCount: 0, vaultName: null, needsUpgrade: false }} onRetry={async () => null} onUnlocked={() => {}} />);
 const useKeys = (readOnly = false) => async () => {
   await act(async () => { render(<UseKeys readOnly={readOnly} />); });
   await act(async () => {});

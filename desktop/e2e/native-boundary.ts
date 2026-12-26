@@ -27,6 +27,8 @@ export interface BoundaryOptions {
   needsUpgrade?: boolean;
   /** Native refuses each of these commands with this error, every time. */
   refusals?: Record<string, { kind: string; message: string }>;
+  /** AKM starts locked, and the vault that it knows is not at its path. */
+  vaultMissing?: boolean;
 }
 
 export async function installNativeBoundaryMock(page: Page, theme = "light", retainedNotices?: OperationNotice[], retainedWarnings?: ApplicationNotice[], options: BoundaryOptions = {}) {
@@ -54,11 +56,11 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
     let next = 0;
     // Not a native reply: native code rejects only with a kind on the closed list in types.ts.
     const transportFailure = () => ({ kind: "transport", message: "Fake channel closed." });
-    let unlocked = true;
+    let unlocked = !options.vaultMissing;
     let owner: string | null = crypto.randomUUID();
     let claimed = false;
     let path = "C:/fake-test/vault.kdbx";
-    const status = () => ({ sessionId: unlocked ? owner : null, path, exists: true, unlocked, keyCount: unlocked ? 1 : 0, vaultName: unlocked ? "UI fixture" : null, needsUpgrade: options.needsUpgrade ?? false });
+    const status = () => ({ sessionId: unlocked ? owner : null, path, exists: !options.vaultMissing || unlocked, remembered: true, unlocked, keyCount: unlocked ? 1 : 0, vaultName: unlocked ? "UI fixture" : null, needsUpgrade: options.needsUpgrade ?? false });
     const key = {
       id: "test-entry-uuid", title: "OpenAI", username: null, issuer: "OpenAI",
       project: "demo", environment: "dev", scopes: ["chat"], tags: [],

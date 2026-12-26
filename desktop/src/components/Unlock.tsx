@@ -8,15 +8,23 @@ import { Notice } from "./Notice";
 
 interface Props {
   status: Status;
+  /** Reads the status again. Null when no status came. */
+  onRetry: () => Promise<Status | null>;
   onUnlocked: (status: Status) => void;
 }
 
-type Mode = "unlock" | "create";
+type Mode = "unlock" | "create" | "missing";
+
+/** A known vault that is not there is never offered as a new start (EU-09). */
+function firstMode({ exists, remembered }: Status): Mode {
+  return exists ? "unlock" : remembered ? "missing" : "create";
+}
 
 const SHORTEST_PASSWORD = 12;
 
-export function Unlock({ status, onUnlocked }: Props) {
-  const [mode, setMode] = useState<Mode>(status.exists ? "unlock" : "create");
+export function Unlock({ status, onRetry, onUnlocked }: Props) {
+  const home = firstMode(status);
+  const [mode, setMode] = useState<Mode>(home);
   const [path, setPath] = useState(status.path);
   const [password, setPassword] = useState("");
   // Unicode characters, as the native rule counts them. String length counts UTF-16 units.
@@ -25,20 +33,32 @@ export function Unlock({ status, onUnlocked }: Props) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stillMissing, setStillMissing] = useState(false);
   const request = useRef(0);
 
   useEffect(() => () => { request.current += 1; }, []);
 
   useEffect(() => {
     setPath(status.path);
-    setMode(status.exists ? "unlock" : "create");
-  }, [status.path, status.exists]);
+    setMode(home);
+  }, [status.path, home]);
+
+  async function lookAgain() {
+    setBusy(true);
+    setError(null);
+    setStillMissing(false);
+    const currentRequest = ++request.current;
+    const next = await onRetry();
+    if (currentRequest !== request.current) return;
+    setBusy(false);
+    setStillMissing(next !== null && !next.exists);
+  }
 
   async function browse() {
     const currentRequest = ++request.current;
     try {
       const chosen =
-        mode === "unlock"
+        mode !== "create"
           ? await openDialog({
               multiple: false,
               directory: false,
@@ -47,11 +67,14 @@ export function Unlock({ status, onUnlocked }: Props) {
             })
           : await saveDialog({
               title: "Create a KDBX vault",
-              defaultPath: path,
+              defaultPath: path || undefined,
               filters: [{ name: "KeePass vault", extensions: ["kdbx"] }],
             });
 
-      if (currentRequest === request.current && typeof chosen === "string") setPath(chosen);
+      if (currentRequest === request.current && typeof chosen === "string") {
+        setPath(chosen);
+        if (mode === "missing") switchMode("unlock");
+      }
     } catch (cause) {
       if (currentRequest === request.current) setError(errorText(cause));
     }
@@ -104,7 +127,10 @@ export function Unlock({ status, onUnlocked }: Props) {
   function switchMode(next: Mode) {
     request.current += 1;
     setMode(next);
+    // The place of the missing vault is not the place of a new one.
+    if (next === "create" && home === "missing") setPath("");
     setError(null);
+    setStillMissing(false);
     setPassword("");
     setConfirm("");
   }
@@ -144,6 +170,34 @@ export function Unlock({ status, onUnlocked }: Props) {
       </aside>
 
       <div className="unlock-pane">
+        {mode === "missing" ? (
+          <div className="unlock-copy">
+            <h1>AKM cannot find <em>your vault.</em></h1>
+            <p className="lead">
+              The file is not where it was the last time. Its drive may not be connected, or its folder may not be synced yet. Connect the drive or let the sync finish, then try again.
+            </p>
+            <p className="missing-path">
+              <span className="label">Vault file</span>
+              <span className="mono">{status.path}</span>
+            </p>
+            {error && <div className="form-error"><Notice tone="error">{error}</Notice></div>}
+            {stillMissing && <div className="form-error"><Notice>AKM looked again. The file is still not there.</Notice></div>}
+            <div className="form-actions">
+              <div className="missing-actions">
+                <button type="button" className="btn" onClick={() => void lookAgain()} disabled={busy} aria-busy={busy || undefined} autoFocus>
+                  {busy ? "Looking…" : "Try again"}
+                </button>
+                <button type="button" className="btn-secondary" onClick={browse} disabled={busy}>
+                  <Icon name="folder" />
+                  Browse…
+                </button>
+              </div>
+              <button type="button" className="text-button" onClick={() => switchMode("create")} disabled={busy}>
+                Create a new vault instead
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="unlock-copy">
           {mode === "unlock" ? (
             <h1>Your keys, <em>one place.</em></h1>
@@ -234,7 +288,7 @@ export function Unlock({ status, onUnlocked }: Props) {
               <button
                 type="button"
                 className="text-button"
-                onClick={() => switchMode(mode === "unlock" ? "create" : "unlock")}
+                onClick={() => switchMode(mode === "unlock" ? "create" : home === "missing" ? "missing" : "unlock")}
                 disabled={busy}
               >
                 {mode === "unlock" ? "Create a new vault instead" : "I already have a vault"}
@@ -242,6 +296,7 @@ export function Unlock({ status, onUnlocked }: Props) {
             </div>
           </form>
         </div>
+        )}
       </div>
     </main>
   );

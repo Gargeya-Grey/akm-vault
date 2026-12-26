@@ -39,7 +39,7 @@ function fixture() {
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const owner = crypto.randomUUID();
   let active = true;
-  const status = (): Status => ({ sessionId: active ? owner : null, path: "C:/fake/current.kdbx", exists: true, unlocked: active, keyCount: 1, vaultName: active ? "Fake" : null, needsUpgrade: false });
+  const status = (): Status => ({ sessionId: active ? owner : null, path: "C:/fake/current.kdbx", exists: true, remembered: true, unlocked: active, keyCount: 1, vaultName: active ? "Fake" : null, needsUpgrade: false });
   const pending = deferred<unknown>();
   let held = "";
   native.invoke.mockReset().mockImplementation(async (command: string, args?: { sessionId?: string | null }) => {

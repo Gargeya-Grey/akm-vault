@@ -10,6 +10,8 @@ pub struct Status {
     pub session_id: Option<String>,
     pub path: String,
     pub exists: bool,
+    /// AKM used this path before. False only for the place that AKM proposes for a first vault.
+    pub remembered: bool,
     pub unlocked: bool,
     pub key_count: usize,
     pub vault_name: Option<String>,
@@ -22,6 +24,7 @@ pub fn status_for(vault: &Vault) -> Status {
         session_id: None, // Filled from the completed native policy ticket at the IPC boundary.
         path: vault.path().display().to_string(),
         exists: true,
+        remembered: true,
         unlocked: true,
         key_count,
         vault_name: vault.name().map(str::to_string),

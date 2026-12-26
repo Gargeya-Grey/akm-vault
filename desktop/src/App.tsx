@@ -209,8 +209,9 @@ export function App() {
     finally { setWarningDismissBusy(false); }
   }
 
-  const loadStatus = useCallback(async () => {
-    if (!watchReady.current || nativeOpening()) return;
+  /** The status that the page now shows, or null when none was accepted. */
+  const loadStatus = useCallback(async (): Promise<Status | null> => {
+    if (!watchReady.current || nativeOpening()) return null;
     setBootInterrupted(false);
     const currentRequest = ++request.current;
     const currentEpoch = epoch.current;
@@ -219,12 +220,15 @@ export function App() {
     try {
       const next = await reads.status();
       if (currentEpoch === epoch.current && currentTransition === transition.current && next.unlocked) lastAccepted.current = Date.now();
-      if (!current()) return;
-      if (!next.unlocked) showLocked();
+      if (!current()) return null;
+      // The lock screen asked for this status, so it keeps its form (EU-09).
+      if (!next.unlocked) showLocked(true);
       setStatus(next);
       setError(null);
+      return next;
     } catch (cause) {
       if (current()) setError(errorText(cause));
+      return null;
     }
   }, [showLocked]);
 
@@ -411,6 +415,7 @@ export function App() {
         <Unlock
           key={sessionEpoch}
           status={status}
+          onRetry={loadStatus}
           onUnlocked={(next) => {
             if (renderedEpoch !== epoch.current) return;
             request.current += 1;

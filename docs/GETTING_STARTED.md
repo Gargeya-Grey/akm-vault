@@ -48,6 +48,7 @@ Do you already have a `.env` file? Open **Use keys** and select **Import .env…
 
 - AKM locks after 10 minutes without activity, and when Windows locks or sleeps. Select **Lock now** to lock it at once.
 - Open AKM and type your master password to unlock it.
+- If AKM says that it **cannot find your vault**, connect the drive or let the sync finish, then select **Try again**. If you moved the file, select **Browse…**.
 - Keys that are overdue or expire soon show at the top of **Keys**.
 - A key that you delete goes to the **Recycle Bin** first.
 - **Activity** lists what happened to your keys, on this computer.

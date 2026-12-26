@@ -265,12 +265,18 @@ for (const theme of ["light", "dark"]) {
   });
 
   test(`${theme}: the lock screen keeps its controls and its text with enlarged text`, async ({ page }) => {
-    await open(page, theme);
-    await emitLock(page);
-    await expect(page.getByRole("button", { name: "Unlock vault", exact: true })).toBeVisible();
+    await installNativeBoundaryMock(page, theme, undefined, undefined, { vaultMissing: true });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "AKM cannot find your vault." })).toBeVisible();
     const found: [string, string[]][] = [];
-    for (const mode of ["unlock", "create"]) {
+    for (const mode of ["missing", "create", "unlock"]) {
       if (mode === "create") await page.getByRole("button", { name: "Create a new vault instead" }).click();
+      if (mode === "unlock") {
+        // The page as it is after a lock, with the vault in place.
+        await open(page, theme);
+        await emitLock(page);
+        await expect(page.getByRole("button", { name: "Unlock vault", exact: true })).toBeVisible();
+      }
       for (const { height, font } of enlarged) {
         await page.setViewportSize({ width: 900, height });
         await setRootFont(page, font);

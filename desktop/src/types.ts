@@ -2,6 +2,8 @@ export interface Status {
   sessionId: string | null;
   path: string;
   exists: boolean;
+  /** AKM used this path before: it is not only the place that AKM proposes for a first vault. */
+  remembered: boolean;
   unlocked: boolean;
   keyCount: number;
   vaultName: string | null;
