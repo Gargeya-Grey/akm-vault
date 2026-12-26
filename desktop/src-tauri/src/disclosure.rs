@@ -9,13 +9,15 @@
 //! vault again after the answer, bound to the session, the revision and the presentation of the
 //! request, so a lock, a change or a hide during the window refuses the disclosure.
 
-use akm_core::KeyDisclosure;
+use std::path::Path;
+
+use akm_core::{dotenv::Lost, KeyDisclosure};
 
 use crate::{
     error::CommandError,
     import_review::{ImportConfirm, MAX_REVIEWED_CHANGES},
     policy::Ticket,
-    review_window::{check_shown_in_full, review_name, review_names, ReviewAnswer},
+    review_window::{check_shown_in_full, review_name, review_names, review_path, ReviewAnswer},
     session::{Session, DISCLOSURE_WINDOW, FREE_SINGLE_DISCLOSURES},
 };
 
@@ -122,6 +124,51 @@ impl DisclosureReview {
             ),
             names: names.into_iter().take(listed).collect(),
             confirm,
+        })
+    }
+
+    /// Saving a `.env` file over one that holds lines which the export does not write (EU-03).
+    /// `lost` is `None` when AKM cannot tell what the file holds.
+    pub fn replacement(path: &Path, lost: Option<Lost>) -> Result<Self, CommandError> {
+        let path = review_path(path);
+        let keep = "To keep them, click Cancel and save under another name. AKM keeps no copy of the old file.";
+        let (body, names) = match lost {
+            None => (
+                format!("AKM cannot list what \"{path}\" holds. Saving replaces the whole file, so any line that is not one of these keys is deleted.\n\n{keep}"),
+                Vec::new(),
+            ),
+            Some(Lost { mut names, others }) => {
+                check_shown_in_full(names.iter().map(String::as_str))?;
+                let count = names.len();
+                names.truncate(MAX_REVIEWED_CHANGES);
+                let variables = match count {
+                    0 => String::new(),
+                    1 => "1 variable".to_string(),
+                    _ => format!("{count} variables"),
+                };
+                let rest = match others {
+                    0 => String::new(),
+                    1 => "1 comment or empty variable".to_string(),
+                    _ => format!("{others} comments or empty variables"),
+                };
+                let and = if count > 0 && others > 0 { " and " } else { "" };
+                let partial = if count > names.len() {
+                    format!("\nThis window lists the first {} of {count} names. The other names are not listed.", names.len())
+                } else {
+                    String::new()
+                };
+                let list = if count > 0 { "\n\nThe variables:" } else { "" };
+                (
+                    format!("\"{path}\" holds {variables}{and}{rest} that this export does not write. Saving replaces the whole file, so they are deleted.\n\n{keep} Values are not shown here.{partial}{list}"),
+                    names,
+                )
+            }
+        };
+        Ok(Self {
+            title: "Delete the other lines of this file?",
+            body,
+            names,
+            confirm: "Replace file",
         })
     }
 
@@ -242,6 +289,32 @@ mod tests {
         assert_eq!(review.confirm, "Start new journal");
         let long = "x".repeat(400);
         assert!(DisclosureReview::recovery(&long).is_err());
+    }
+
+    #[test]
+    fn a_replacement_review_counts_what_it_does_not_name() {
+        let path = Path::new("C:\\fake\\.env");
+        let lost = |count: usize, others| Lost {
+            names: (0..count).map(|n| format!("NAME_{n}")).collect(),
+            others,
+        };
+        let long = DisclosureReview::replacement(path, Some(lost(40, 0))).unwrap();
+        assert_eq!(long.names().len(), MAX_REVIEWED_CHANGES);
+        for part in [
+            "C:\\fake\\.env",
+            "holds 40 variables that",
+            "the first 25 of 40 names",
+        ] {
+            assert!(long.body().contains(part), "{part}: {}", long.body());
+        }
+        let notes = DisclosureReview::replacement(path, Some(lost(0, 2))).unwrap();
+        assert!(notes
+            .body()
+            .contains("holds 2 comments or empty variables that"));
+        assert!(!notes.body().contains("The variables:"));
+        let unknown = DisclosureReview::replacement(path, None).unwrap();
+        assert!(unknown.body().contains("cannot list what"));
+        assert!(unknown.names().is_empty());
     }
 
     #[test]

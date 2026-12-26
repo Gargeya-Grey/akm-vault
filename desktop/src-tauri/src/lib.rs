@@ -19,6 +19,7 @@ mod session;
 mod settings;
 #[cfg(test)]
 mod test_support;
+mod vault_file;
 mod views;
 mod visibility;
 mod windows_session;
@@ -34,6 +35,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(visibility::WindowPresentation::default())
+        .manage(vault_file::FileWatch::default())
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(settings::PreferenceState(Arc::new(

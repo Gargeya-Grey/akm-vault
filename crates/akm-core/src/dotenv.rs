@@ -146,6 +146,53 @@ pub fn document(entries: &[(String, String)]) -> Zeroizing<String> {
 /// far, and the value being read, are cleared on every way out, also an error (FW-09). The
 /// caller clears the text that it passes and the entries that it gets.
 pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
+    read(input, is_valid_env_var).map(|(entries, _)| entries)
+}
+
+/// What a `.env` file holds that an export does not write, so a save over the file removes it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lost {
+    /// The variables with a value, in the order of the file.
+    pub names: Vec<String>,
+    /// The comments and the variables without a value.
+    pub others: usize,
+}
+
+/// Compares the file that a save replaces with the names that the save writes (EU-03).
+/// `None`: the text does not follow the AKM profile, so nothing here can say what it holds.
+///
+/// It takes the names that other programs use too (`port`, `app.name`), which an import refuses.
+/// A name comes from a text that parses as a whole, because in a broken one the rest of a secret
+/// over several lines can look like a name. The end of such a secret (`abcd==`) parses as a name
+/// with no value, so a name without a value is counted and never given.
+pub fn lost(old: &str, written: &[String]) -> Option<Lost> {
+    let named = |name: &str| {
+        name.len() <= 256
+            && name.starts_with(|ch: char| ch.is_ascii_alphabetic() || ch == '_')
+            && name
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+    };
+    let (entries, comments) = read(old, named).ok()?;
+    let mut lost = Lost {
+        names: Vec::new(),
+        others: comments,
+    };
+    for (name, value) in &*Zeroizing::new(entries) {
+        if written.contains(name) {
+            continue;
+        }
+        if value.trim_matches('=').is_empty() {
+            lost.others += 1;
+        } else {
+            lost.names.push(name.clone());
+        }
+    }
+    Some(lost)
+}
+
+/// `parse` for the names that `valid` takes, with the number of the comments.
+fn read(input: &str, valid: impl Fn(&str) -> bool) -> Result<(Vec<(String, String)>, usize)> {
     if input.len() > MAX_BYTES {
         return Err(Error::Invalid(format!(
             "the file is larger than {} KiB ({} bytes)",
@@ -163,6 +210,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
 
     let mut out: Zeroizing<Vec<(String, String)>> = Zeroizing::new(Vec::new());
     let mut names: HashSet<&str> = HashSet::new();
+    let mut comments = 0;
     let mut position = 0;
     // The number of the line that starts at `position`. It is counted as the parse goes, so
     // the work stays linear in the size of the document (CORE-R2-06).
@@ -179,6 +227,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
         let trimmed = line.trim_start_matches([' ', '\t']);
         if trimmed.is_empty() || trimmed.starts_with('#') {
             reject_lone_cr(line, first)?;
+            comments += usize::from(!trimmed.is_empty());
             position = next;
             line_number += 1;
             continue;
@@ -188,7 +237,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
             .split_once('=')
             .ok_or_else(|| at_line(first, "expected NAME=value".into()))?;
         let name = strip_export(head).trim_end_matches([' ', '\t']);
-        if !is_valid_env_var(name) {
+        if !valid(name) {
             return Err(at_line(first, invalid_name(name)));
         }
         work(1);
@@ -223,6 +272,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
                     ));
                 }
                 reject_lone_cr(tail, close_line)?;
+                comments += usize::from(!trimmed_tail.is_empty());
                 check_statement_lines(input, position, tail_end, first)?;
                 (value, (tail_end + 1).min(input.len()), close_line + 1)
             }
@@ -235,6 +285,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
                         ch == '#' && index > 0 && matches!(bytes[index - 1], b' ' | b'\t')
                     })
                     .map_or(after_equals.len(), |(index, _)| index);
+                comments += usize::from(comment < after_equals.len());
                 (
                     Zeroizing::new(
                         after_equals[..comment]
@@ -252,7 +303,7 @@ pub fn parse(input: &str) -> Result<Vec<(String, String)>> {
         line_number = next_line;
     }
 
-    Ok(std::mem::take(&mut *out))
+    Ok((std::mem::take(&mut *out), comments))
 }
 
 fn at_line(line: usize, message: String) -> Error {

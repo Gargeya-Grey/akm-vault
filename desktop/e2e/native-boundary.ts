@@ -27,6 +27,8 @@ export interface BoundaryOptions {
   needsUpgrade?: boolean;
   /** Native refuses each of these commands with this error, every time. */
   refusals?: Record<string, { kind: string; message: string }>;
+  /** Another program changed the vault file, until the page reloads the vault. */
+  changedOnDisk?: boolean;
   /** AKM starts locked, and the vault that it knows is not at its path. */
   vaultMissing?: boolean;
 }
@@ -57,6 +59,7 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
     // Not a native reply: native code rejects only with a kind on the closed list in types.ts.
     const transportFailure = () => ({ kind: "transport", message: "Fake channel closed." });
     let unlocked = !options.vaultMissing;
+    let changedOnDisk = options.changedOnDisk ?? false;
     let owner: string | null = crypto.randomUUID();
     let claimed = false;
     let path = "C:/fake-test/vault.kdbx";
@@ -122,7 +125,10 @@ export async function installNativeBoundaryMock(page: Page, theme = "light", ret
               unlocked = true;
               return status();
             }
+            case "vault_file_changed": return changedOnDisk;
             case "vault_reload":
+              changedOnDisk = false;
+              return status();
             case "vault_upgrade": return status();
             case "vault_warnings":
             case "vault_dismiss_warnings": {

@@ -42,7 +42,7 @@ Do you already have a `.env` file? Open **Use keys** and select **Import .env…
 
 **One key.** Open **Keys** and select the key. Select **Copy** to put the secret on the clipboard, or **Reveal** to see it. AKM hides a revealed secret after 30 seconds and tries to clear its copy from the clipboard after 30 seconds.
 
-**All the keys of a project.** Open **Use keys**, choose a project and an environment, and select **Save .env…**. The file holds your secrets as plain text. Keep it out of Git and delete it when you are done.
+**All the keys of a project.** Open **Use keys**, choose a project and an environment, and select **Save .env…**. The file holds your secrets as plain text. Keep it out of Git and delete it when you are done. If the file you choose holds other lines, AKM tells you which ones a save deletes, and asks first.
 
 ## Every day
 

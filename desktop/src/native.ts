@@ -40,7 +40,7 @@ export const PLAINTEXT_COMMANDS: Readonly<Record<string, (args: Record<string, u
 // the current one, so a request that arrives late cannot act on a vault that opened after it. The
 // commands that start a session, probe which one is current, or concern the whole application do
 // not name one.
-const sessionScoped = new Set(["vault_activity", "vault_upgrade", "vault_reload", "keys_list", "key_reveal", "key_copy", "key_add", "key_update", "key_remove", "key_rotate", "recycled_list", "key_restore", "key_purge", "audit_read", "audit_recover", "env_export", "env_copy", "env_save", "env_launch_terminal", "key_history", "backup_info"]);
+const sessionScoped = new Set(["vault_activity", "vault_file_changed", "vault_upgrade", "vault_reload", "keys_list", "key_reveal", "key_copy", "key_add", "key_update", "key_remove", "key_rotate", "recycled_list", "key_restore", "key_purge", "audit_read", "audit_recover", "env_export", "env_copy", "env_save", "env_launch_terminal", "key_history", "backup_info"]);
 
 function withSession(command: string, args?: Record<string, unknown>) {
   return sessionScoped.has(command) ? { ...args, sessionId: nativeOwner() ?? "" } : args;
@@ -147,6 +147,8 @@ async function dismissNatively(ids: string[]) {
 /** The reads of native state. Only the files that may import this module call them. */
 export const reads = {
   status: () => invoke<Status>("vault_status"),
+  // Apart from the status: a slow drive must not look like a session that stopped answering.
+  fileChanged: () => invoke<boolean>("vault_file_changed"),
   warnings: async () => {
     const report = await nativeInvoke<WarningReport>("vault_warnings");
     // This channel contains app warnings and fixed, origin-owned receipts, never protected vault results.

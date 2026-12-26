@@ -114,6 +114,34 @@ pub struct VaultWarning {
     pub message: String,
 }
 
+/// The vault file with the bytes that this session last read or wrote. It holds no secret, and
+/// a caller can check it without the vault (EU-04).
+#[derive(Clone, PartialEq, Eq)]
+pub struct SavedFile {
+    path: PathBuf,
+    fingerprint: Option<String>,
+}
+
+impl SavedFile {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Whether the file holds other bytes now. An error says that the file could not be read,
+    /// which is no answer.
+    pub fn changed(&self) -> std::io::Result<bool> {
+        let Some(expected) = &self.fingerprint else {
+            return Ok(false);
+        };
+        match private_fs::read_bounded(&mut File::open(&self.path)?, MAX_VAULT_BYTES) {
+            Ok(bytes) => Ok(*expected != bytes_fingerprint(&bytes)),
+            // A fingerprint is only ever taken of a file within the bound.
+            Err(error) if error.kind() == std::io::ErrorKind::FileTooLarge => Ok(true),
+            Err(error) => Err(error),
+        }
+    }
+}
+
 pub struct Vault {
     path: PathBuf,
     db: Database,
@@ -261,6 +289,14 @@ impl Vault {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The file as this session last read or wrote it.
+    pub fn saved_file(&self) -> SavedFile {
+        SavedFile {
+            path: self.path.clone(),
+            fingerprint: self.fingerprint.clone(),
+        }
     }
 
     pub fn take_warnings(&mut self) -> Vec<String> {

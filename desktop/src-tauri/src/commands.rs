@@ -27,6 +27,7 @@ use crate::{
         WarningReport,
     },
     settings::{current_path, settings_file, PreferenceState, PreferenceStore},
+    vault_file::FileWatch,
     views::*,
 };
 
@@ -41,6 +42,7 @@ macro_rules! production_handlers {
             vault_create,
             vault_lock,
             vault_activity,
+            vault_file_changed,
             vault_warnings,
             vault_dismiss_warnings,
             vault_upgrade,
@@ -254,6 +256,21 @@ pub fn vault_activity(
     session_id: String,
 ) -> Result<(), CommandError> {
     state.0.activity(&session_id)
+}
+
+/// Whether another program changed the vault file after this session read it (EU-04). The page
+/// asks apart from `vault_status`, so a slow drive never delays the status that keeps the
+/// session shown, and the question does not count as activity.
+#[tauri::command]
+pub async fn vault_file_changed(
+    state: State<'_, VaultState>,
+    watch: State<'_, FileWatch>,
+    session_id: String,
+) -> Result<bool, CommandError> {
+    let session = state.0.clone();
+    let watch = watch.inner().clone();
+    let expected = session.snapshot_for(&session_id)?;
+    blocking(move || watch.changed(&session, expected)).await
 }
 
 #[tauri::command]
@@ -990,6 +1007,7 @@ fn bulk_disclosure<T>(
 pub async fn env_save<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, VaultState>,
+    confirm: State<'_, ConfirmState>,
     session_id: String,
     project: Option<String>,
     environment: Option<String>,
@@ -997,6 +1015,7 @@ pub async fn env_save<R: tauri::Runtime>(
 ) -> Result<Option<SavedExport>, CommandError> {
     let scope = ExportScope::new(project, environment, all)?;
     let session = state.0.clone();
+    let confirm = confirm.0.clone();
     let expected = session.snapshot_for(&session_id)?;
     blocking(move || {
         // FileSaveDialog keeps its default overwrite-approval prompt. No session mutex spans the dialog.
@@ -1014,51 +1033,100 @@ pub async fn env_save<R: tauri::Runtime>(
         let target = selected
             .into_path()
             .map_err(|error| CommandError::new("invalidPath", error.to_string()))?;
-        let chosen = private_export::choose(&target)?;
-        let FileExport {
-            body:
-                ExportBody {
-                    text,
-                    count,
-                    read_differently,
-                },
-            vault_path,
-            journal,
-        } = requested_file_export_at(&session, expected, &scope)?;
         let settings = settings_file(&app)?;
         let config_dir = app
             .path()
             .app_config_dir()
             .map_err(CommandError::internal)?;
-        let remnants = private_export::Remnants::default();
-        let saved = session.publish(
+        save_env(
+            &session,
+            confirm.as_ref(),
             expected,
-            || {
-                private_export::prepare_private(
-                    chosen,
-                    &text,
-                    &[vault_path, settings],
-                    &[config_dir],
-                    &remnants,
-                )
-            },
-            |prepared| {
-                publish_and_record(&session, expected, prepared, |_| {
-                    journal.append(
-                        "export-completed",
-                        None,
-                        Some(&format!("file export completed; {count} keys")),
-                    )
-                })
-            },
-        );
-        let saved = report_remnants(&session, &remnants, saved)?;
-        Ok(Some(SavedExport {
-            path: saved.display().to_string(),
-            read_differently,
-        }))
+            &scope,
+            &target,
+            settings,
+            &[config_dir],
+        )
     })
     .await
+}
+
+/// Saves the scope at `target`, which the user chose in the save window. `None`: the user kept
+/// the file that is there.
+fn save_env(
+    session: &Session,
+    host: &dyn ImportConfirm,
+    expected: Snapshot,
+    scope: &ExportScope,
+    target: &Path,
+    settings: PathBuf,
+    protected_dirs: &[PathBuf],
+) -> Result<Option<SavedExport>, CommandError> {
+    let chosen = private_export::choose(target)?;
+    // No other program can change the held file from here to the replacement, so what the window
+    // names is what the save deletes.
+    if chosen.replaces() {
+        let (written, vault_path) = session
+            .access_reviewed(Access::Read, expected, |vault| {
+                let plan = vault.plan_env(
+                    scope.project.as_deref(),
+                    scope.environment.as_deref(),
+                    scope.all,
+                )?;
+                let names: Vec<_> = plan.names().map(str::to_owned).collect();
+                Ok((names, vault.path().to_path_buf()))
+            })?
+            .value;
+        chosen.check(&[vault_path, settings.clone()], protected_dirs)?;
+        let old = chosen.replaced(dotenv::MAX_BYTES)?;
+        let lost = std::str::from_utf8(&old)
+            .ok()
+            .and_then(|old| dotenv::lost(old, &written));
+        // An empty scope is refused below, with no window: nothing would be saved.
+        if !written.is_empty() && lost != Some(dotenv::Lost::default()) {
+            let review = DisclosureReview::replacement(target, lost)?;
+            if disclosure::ask(session, host, expected.ticket, &review)? == Approval::Declined {
+                return Ok(None);
+            }
+        }
+    }
+    let FileExport {
+        body:
+            ExportBody {
+                text,
+                count,
+                read_differently,
+            },
+        vault_path,
+        journal,
+    } = requested_file_export_at(session, expected, scope)?;
+    let remnants = private_export::Remnants::default();
+    let saved = session.publish(
+        expected,
+        || {
+            private_export::prepare_private(
+                chosen,
+                &text,
+                &[vault_path, settings],
+                protected_dirs,
+                &remnants,
+            )
+        },
+        |prepared| {
+            publish_and_record(session, expected, prepared, |_| {
+                journal.append(
+                    "export-completed",
+                    None,
+                    Some(&format!("file export completed; {count} keys")),
+                )
+            })
+        },
+    );
+    let saved = report_remnants(session, &remnants, saved)?;
+    Ok(Some(SavedExport {
+        path: saved.display().to_string(),
+        read_differently,
+    }))
 }
 
 struct FileExport {
@@ -2604,6 +2672,129 @@ mod tests {
         session
             .active_owner(session.snapshot().unwrap().ticket)
             .unwrap()
+    }
+
+    /// EU-03: a save over a project's file deleted the lines that AKM does not write, and only
+    /// the standard Windows question stood before it.
+    #[test]
+    fn eu03_a_save_over_a_file_with_other_lines_asks_first_and_names_them() {
+        let f = disclosing();
+        let folder = tempfile::tempdir().unwrap();
+        let target = env_file_in(folder.path());
+        let save = |confirm: &ScriptedConfirm| {
+            let scope = ExportScope::new(Some("app".into()), Some("dev".into()), false).unwrap();
+            save_env(
+                &f.session,
+                confirm,
+                f.session.snapshot().unwrap(),
+                &scope,
+                &target,
+                folder.path().join("fake-settings.json"),
+                &[folder.path().join("fake-config")],
+            )
+        };
+        let actions = || {
+            f.session
+                .access(Access::Read, None, |vault| {
+                    Ok(vault.audit_log().read(100).unwrap().len())
+                })
+                .unwrap()
+                .value
+        };
+        let old = "# fake note\nPORT=3000\nONE_KEY=fake-old\nOTHER_SECRET='fake other value'\n";
+        fs::write(&target, old).unwrap();
+        let before = actions();
+
+        let no = ScriptedConfirm::new(false);
+        assert!(save(&no).unwrap().is_none());
+        assert_eq!(fs::read_to_string(&target).unwrap(), old);
+        assert_eq!(
+            actions(),
+            before,
+            "a decline reads no value and records none"
+        );
+        let shown = no.shown.lock().unwrap().join("\n");
+        assert!(
+            shown.contains("holds 2 variables and 1 comment or empty variable that this export"),
+            "{shown}"
+        );
+        assert!(
+            shown.ends_with("The variables:\n  PORT\n  OTHER_SECRET"),
+            "{shown}"
+        );
+        for hidden in ["3000", "fake other", "fake-old", "ONE_KEY", "fake note"] {
+            assert!(!shown.contains(hidden), "{hidden}: {shown}");
+        }
+
+        // A lock while the window is open ends the save, whatever the click was.
+        let session = f.session.clone();
+        let locked = ScriptedConfirm::during(true, move || session.lock().unwrap());
+        assert_eq!(save(&locked).err().unwrap().kind, "locked");
+        assert_eq!(fs::read_to_string(&target).unwrap(), old);
+    }
+
+    #[test]
+    fn eu03_a_save_asks_only_when_a_line_would_be_lost() {
+        let f = disclosing();
+        let folder = tempfile::tempdir().unwrap();
+        let target = env_file_in(folder.path());
+        let save = |project: &str, confirm: &ScriptedConfirm| {
+            let scope = ExportScope::new(Some(project.into()), Some("dev".into()), false).unwrap();
+            save_env(
+                &f.session,
+                confirm,
+                f.session.snapshot().unwrap(),
+                &scope,
+                &target,
+                folder.path().join("fake-settings.json"),
+                &[],
+            )
+        };
+        let windows = |confirm: &ScriptedConfirm| confirm.shown.lock().unwrap().len();
+        let yes = ScriptedConfirm::new(true);
+        let made = "ONE_KEY=fake-secret-one\nTWO_KEY=fake-secret-two\n";
+        // No file, an empty file, and the file that AKM wrote before.
+        for old in [None, Some(""), Some(made)] {
+            if let Some(old) = old {
+                fs::write(&target, old).unwrap();
+            }
+            assert!(save("app", &yes).unwrap().is_some());
+            assert_eq!(fs::read_to_string(&target).unwrap(), made);
+        }
+        assert_eq!(windows(&yes), 0);
+
+        // A text that AKM cannot read has no names to give, and is still not lost in silence.
+        for old in [
+            &b"PORT=1\nPORT=2\n"[..],
+            b"\xff\xfeP\0",
+            &[b'#'; 300 * 1024],
+        ] {
+            fs::write(&target, old).unwrap();
+            let no = ScriptedConfirm::new(false);
+            assert!(save("app", &no).unwrap().is_none());
+            assert!(no.shown.lock().unwrap()[0].starts_with("AKM cannot list what "));
+            assert_eq!(fs::read(&target).unwrap(), old);
+        }
+
+        // Approved: only the lines of the export stay. A scope with no keys never asks.
+        fs::write(&target, "PORT=3000\n").unwrap();
+        assert!(save("none", &yes).is_err());
+        assert_eq!(windows(&yes), 0);
+        assert!(save("app", &yes).unwrap().is_some());
+        assert_eq!(windows(&yes), 1);
+        assert_eq!(fs::read_to_string(&target).unwrap(), made);
+
+        // A vault under this name is refused before any question.
+        fs::write(&target, [0x03, 0xd9, 0xa2, 0x9a, 0, 0]).unwrap();
+        assert_eq!(save("app", &yes).err().unwrap().kind, "invalidPath");
+        assert_eq!(windows(&yes), 1);
+    }
+
+    /// `.env` in the folder, by the long name of the folder, as the save window gives it.
+    fn env_file_in(folder: &Path) -> PathBuf {
+        let folder = crate::test_support::canonical(folder);
+        let shown = folder.to_str().unwrap();
+        PathBuf::from(shown.strip_prefix(r"\\?\").unwrap_or(shown)).join(".env")
     }
 
     fn new_operation() -> String {

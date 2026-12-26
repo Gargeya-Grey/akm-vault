@@ -386,6 +386,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 
 .session-notices { display: grid; gap: 8px; padding: 14px var(--pane) 0; }
 .session-notices .text-button { justify-self: start; min-height: 32px; }
+.session-notices .btn-secondary { justify-self: start; }
 .view { max-width: 1120px; margin-inline: auto; padding: 40px var(--pane) 64px; }
 .boot { display: grid; place-items: start; gap: 10px; padding: 48px var(--pane); }
 

@@ -73,6 +73,50 @@ fn the_lines_that_the_writer_makes_are_the_lines_that_other_readers_read_back() 
     }
 }
 
+/// EU-03: what a save over this file removes. A value is never in the answer.
+#[test]
+fn the_lines_that_a_save_over_a_file_removes_are_named_or_counted() {
+    let lost = |text: &str| {
+        dotenv::lost(text, &["KEPT".into(), "MADE_BY_AKM".into()])
+            .map(|lost| (lost.names.join(" "), lost.others))
+    };
+    let of = |names: &str, others: usize| Some((names.to_string(), others));
+
+    assert_eq!(
+        lost("\u{feff}# fake\r\nPORT=3000\r\nexport app.name-x = 'fake' # note\r\n\r\nKEPT=fake-old\r\nEMPTY=\r\n"),
+        of("PORT app.name-x", 3)
+    );
+    // The name is compared exactly: many readers tell `kept` from `KEPT`.
+    assert_eq!(lost("kept=fake"), of("kept", 0));
+    assert_eq!(lost("KEPT=fake # note"), of("", 1));
+    assert_eq!(lost(""), of("", 0));
+
+    // What AKM wrote for the same names has nothing to lose, whatever the values hold.
+    let made = dotenv::document(&[
+        ("KEPT".into(), "it's \"x\"\nfakeTail==\n# no comment".into()),
+        ("MADE_BY_AKM".into(), "fake\\".into()),
+    ]);
+    assert_eq!(lost(&made), of("", 0));
+
+    // The rest of a secret over several lines never comes back as a name.
+    assert_eq!(
+        lost("KEPT=\"it's \\\"x\\\"\nfakeTail==\"\nPORT=1"),
+        of("PORT", 0)
+    );
+    assert_eq!(lost("KEPT=fake-part\nfakeTail=="), of("", 1));
+    assert_eq!(lost("KEPT=fake-part\nfakeTail="), of("", 1));
+    for unreadable in [
+        "KEPT=-----BEGIN FAKE-----\nfakeMiddle+/x\nfakeTail==",
+        "KEPT=`fake\nPORT=1\n`",
+        "KEPT='fake\nPORT=1",
+        "KEPT=fake\rPORT=1",
+        "PORT=1\nPORT=2",
+        "two words",
+    ] {
+        assert_eq!(lost(unreadable), None, "{unreadable:?}");
+    }
+}
+
 #[test]
 fn the_names_that_readers_read_differently_keep_their_order_and_hold_no_value() {
     let entries = [

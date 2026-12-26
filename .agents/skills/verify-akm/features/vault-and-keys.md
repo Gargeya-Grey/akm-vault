@@ -6,6 +6,7 @@ A user creates an encrypted vault, adds API keys with their metadata, changes th
 
 - `vault-init` creates a KDBX 4.1 vault that needs a master password of 12 or more characters.
 - `vault-missing` (desktop): a known vault file that is not there shows "AKM cannot find your vault", its path, Try again, Browse and, last, a new vault with an empty path. Only a first start shows "Start a vault".
+- `vault-changed` (desktop): while the app is unlocked, a change of the vault file by another program shows a notice with Reload now within about 3 seconds. The keys on the screen stay old until the reload. A save by AKM itself shows nothing.
 - `key-add` stores a key with project, environment, variable name, expiry and rotation interval.
 - `key-edit` changes the fields that the command names and keeps every other field, the id and the secret. An edit that changes nothing saves nothing.
 - `key-form` (desktop: Add, Edit, Rotate, Import) keeps what a person typed until they drop it, a request succeeds or AKM locks. A refusal is in sight above the buttons, and a vault that changed on disk can be reloaded there. A pasted secret of several lines keeps its line breaks.
@@ -36,6 +37,7 @@ Preconditions:
 - **Journal first.** `& $h cli -Session $s -- audit --verify`. Exit 0; the newest record is a disclosure request for the key's id, with no title and no secret.
 - **Forms (desktop page).** In `desktop`: `npx vitest run src/components/TypedForm.test.tsx`, then `npm run build` and `npx playwright test e2e/typed-forms.spec.ts`. The browser runs the built page with a mocked native side; it needs no owner and touches no clipboard.
 - **Missing vault (desktop page).** In `desktop`: `npx vitest run src/MissingVault.test.tsx`. The native side: `cargo test -p akm-desktop --lib eu09`.
+- **Changed on disk (desktop page).** In `desktop`: `npx vitest run src/ChangedOnDisk.test.tsx`. The native side, with a second writer: `cargo test -p akm-desktop --test ipc_dispatch`, the line that starts with `PASS: a change by another program`.
 - **Proof.** The transcript holds all of the above. `Get-ChildItem <session>` shows only `vault.kdbx`, its `.bak` and dated backups, `vault.kdbx.lock`, `journal\` and `session.json`: no plaintext file beside the vault.
 
 ## Gotchas
