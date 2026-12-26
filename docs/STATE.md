@@ -1,9 +1,11 @@
 # Current state
 
-Updated 2026-11-14. Replace this file's sections when they change. History lives in Git.
+Updated 2026-12-26. Replace this file's sections when they change. History lives in Git.
 
 ## Status
 
+- **The GitHub repository is public. Push nothing until the owner decides** (seen 2026-12-26, EU-35 in [FINDINGS.md](FINDINGS.md)). AGENTS.md lets an agent push without asking only to a private repository, and [SECURITY.md](../SECURITY.md) keeps open weaknesses out of a public pull request. So the end-user review is on the local branch `review/end-user-2026-12-26` only.
+- **End-user review, 2026-12-26** ([review](reviews/2026-12-26-end-user-review.md)), at the owner's request: 15 P2 and 19 P3, all open (EU-01 to EU-34). It asked what stops or hurts a person who uses AKM every day. No product code changed. A copy of `f77985e` passed every Rust (716), page (788) and browser (196) test, so the tests do not see these findings. The score stays the measured 91.75/100.
 - **The gate campaign is on `main`, and the owner starts to use AKM** (owner, 14 Nov 2026). Pull request 11 is merged with the owner's yes, without CI: GitHub did not start the job (billing). Pull request 10 is closed as superseded; GitHub shows pull request 9 as merged, because its commits reached `main` with pull request 11. The merged branches, local and remote, and their worktrees are deleted. The test data of the app folders (the settings that selected a fake vault, the web view data of the proof runs and two fake journals) is in `<archive>\2026-11-14-test-app-data-before-first-use\`, so the owner starts with empty app folders. The owner-present tests of [FIRST_USE.md](FIRST_USE.md) have not run; the owner chose to start before them.
 - **Phase two is on `main`.** Units 1c, 1h, 1b, 2, 3 and 4, security proposals A1 to A3, and the tools landed through PR #7, merged on 2026-11-08 with the owner's yes, after green CI. The branch is deleted. The owner authorized all of them on 2026-11-07 and let the implementer decide the design questions; each decision is under "Decisions for the owner's veto" in `docs/design/unit*.md`.
 - **Reviews: two at most for phase two** (owner, 2026-11-07), by Codex GPT-6.1 Terra at max effort. Both failed. [Review 1](reviews/2026-11-07-phase2-review1.md): 8 P2 and 1 P3, fixed by fault class (P2R1 rows). [Review 2](reviews/2026-11-07-phase2-review2.md): 4 P2 and 1 P3 (P2R2 rows). Units 1c, 1b and the tools failed twice, so patching stopped and the owner chose one redesign per finding, with no third review: the fetch tool never deletes; the native dialog is the review; every vault command names its session; a seen fingerprint wins. Each redesign has tests that failed first and caught mutants. No reviewer has read the redesigns, so every phase two fix stays "fixed, not accepted".
@@ -209,7 +211,7 @@ One class is new in review 2: work without a bound on bytes that are not authent
 
 ## Next action
 
-The path is in "Destination, measures and path" above. The third full review gave 91.75/100 on the builds of `4436dee`, so the first part of the release gate is met. The one next action: the owner-present tests of [FIRST_USE.md](FIRST_USE.md), on the builds of `168dbca` ("Builds under test"). They need the owner.
+The path is in "Destination, measures and path" above. The third full review gave 91.75/100 on the builds of `4436dee`, so the first part of the release gate is met. **The one next action: the owner says whether the GitHub repository stays public (EU-35).** After the answer, in this order: a fix round for EU-01 to EU-09, then the owner-present tests of [FIRST_USE.md](FIRST_USE.md) on the new build. The planner put the tests after the round (2026-12-26, for the owner's veto), because the round changes the screens that they test.
 
 **Fix round 4 and its diff review (14 Nov 2026).** Decisions of the planner, for the owner's veto:
 
@@ -258,6 +260,7 @@ Small open items: one deleted test checked that the configuration holds no autos
 - `<archive>\2026-11-01-local-evidence\` keeps the ignored local files that the cleanup moved out. `<archive>\2026-11-07-leaked-test-journal\` keeps the 1288 fake journals that tests wrote to the real journal folder before the guard (1B-C-01).
 - `<archive>\proofs\` keeps the verification skill's transcripts.
 - `<archive>\2026-11-14-repo-scratch\` keeps the ignored scratch folders of the checkout (`.scratch` and `desktop\.scratch`: logs, probe scripts and screenshots of fake data) from the work up to 14 Nov 2026. `.scratch\cargo-tools` stays in the checkout.
-- The checkout has no other worktree and no branch but `main`. The last two worktrees, a mutation probe and the superseded branch `t3/frontend-native-message-clock` (`main` fixed U2-C-02 in `3f0b7dc`), were deleted with the owner's yes on 2026-11-14.
+- `<archive>\2026-12-26-end-user-review\` keeps the probe scripts, the results and ten screenshots of the end-user review (fake data).
+- The checkout has no other worktree, and one local branch beside `main`: `review/end-user-2026-12-26`. The last two worktrees, a mutation probe and the superseded branch `t3/frontend-native-message-clock` (`main` fixed U2-C-02 in `3f0b7dc`), were deleted with the owner's yes on 2026-11-14.
 - `<archive>\2026-11-14-test-app-data-before-first-use\` keeps the app data of the test period: the settings file that selected a fake vault (SHA-256 `dacba49a…9115`), the web view data, and the two fake journals and mapping file of the real journal folder. Since then the app folders belong to the owner (AGENTS.md, Safety).
 - The old builds in `target\debug` and `target\release` were deleted on 2026-11-07 to free disk space; the unit 1a hashes are in Git history. The checkout's `target` folder was deleted again on 2026-11-14; the builds under test are in `<build>`.
